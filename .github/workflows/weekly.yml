@@ -1,0 +1,58 @@
+name: Weekly product intelligence
+on:
+  schedule:
+    - cron: '30 2 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: weekly-intelligence
+  cancel-in-progress: false
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v
+      - name: Restore last private snapshot
+        run: |
+          mkdir -p private_data
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=radar-state&per_page=100" --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          if [ -n "$run_id" ]; then gh run download "$run_id" -n radar-state -D private_data; fi
+      - name: Scan validated sources
+        run: python -m monitor scan --output private_data/weekly-candidates.json
+        continue-on-error: true
+      - name: Preserve snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: radar-state
+          path: private_data/radar.sqlite
+          retention-days: 90
+          if-no-files-found: warn
+      - name: Generate draft
+        run: python -m intel.weekly
+      - name: Upload private digest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-digest
+          path: |
+            private_data/weekly-digest.json
+            private_data/weekly-candidates.json
+          retention-days: 30
+          if-no-files-found: warn
