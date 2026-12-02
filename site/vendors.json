@@ -1,0 +1,300 @@
+[
+  {
+    "name": "Algolia",
+    "segments": [
+      "Search & Discovery"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://changelog.algolia.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Bloomreach",
+    "segments": [
+      "Search & Discovery",
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://documentation.bloomreach.com/discovery/changelog",
+        "status": "pending_validation"
+      },
+      {
+        "segment": "Content Personalization",
+        "url": "https://www.bloomreach.com/en/products/updates",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Constructor",
+    "segments": [
+      "Search & Discovery"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://releases.constructor.io/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Coveo",
+    "segments": [
+      "Search & Discovery"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://docs.coveo.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Google",
+    "segments": [
+      "Search & Discovery"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://docs.cloud.google.com/gemini-enterprise-cx/ai-commerce-search/release-notes",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Zoovu",
+    "segments": [
+      "Search & Discovery"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://docs.zoovu.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Athos Commerce",
+    "segments": [
+      "Search & Discovery"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://docs.athoscommerce.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "HawkSearch",
+    "segments": [
+      "Search & Discovery"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://userguide.hawksearch.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Lucidworks",
+    "segments": [
+      "Search & Discovery"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://lucidworks.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Netcore Unbxd",
+    "segments": [
+      "Search & Discovery"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://docs.netcoreunbxd.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Rezolve Ai",
+    "segments": [
+      "Search & Discovery"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://rezolve.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Algonomy",
+    "segments": [
+      "Search & Discovery",
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Search & Discovery",
+        "url": "https://algonomy.com/",
+        "status": "pending_validation"
+      },
+      {
+        "segment": "Content Personalization",
+        "url": "https://algonomy.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Adobe Target",
+    "segments": [
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Content Personalization",
+        "url": "https://experienceleague.adobe.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Insider One",
+    "segments": [
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Content Personalization",
+        "url": "https://academy.insiderone.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Mastercard Dynamic Yield",
+    "segments": [
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Content Personalization",
+        "url": "https://support.dynamicyield.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Optimizely",
+    "segments": [
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Content Personalization",
+        "url": "https://www.optimizely.com/developers/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Salesforce",
+    "segments": [
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Content Personalization",
+        "url": "https://help.salesforce.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "SAP Emarsys / Engagement Cloud",
+    "segments": [
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Content Personalization",
+        "url": "https://emarsys.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "CleverTap",
+    "segments": [
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Content Personalization",
+        "url": "https://docs.clevertap.com/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Kameleoon",
+    "segments": [
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Content Personalization",
+        "url": "https://www.kameleoon.com/resources",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "MoEngage",
+    "segments": [
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Content Personalization",
+        "url": "https://www.moengage.com/whats-new/",
+        "status": "pending_validation"
+      }
+    ]
+  },
+  {
+    "name": "Monetate",
+    "segments": [
+      "Content Personalization"
+    ],
+    "sources": [
+      {
+        "segment": "Content Personalization",
+        "url": "https://docs.monetate.com/",
+        "status": "pending_validation"
+      }
+    ]
+  }
+]
