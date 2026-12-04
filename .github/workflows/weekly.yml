@@ -3,16 +3,24 @@ on:
   schedule:
     - cron: '30 2 * * 1'
   workflow_dispatch:
+    inputs:
+      company:
+        description: 'Optional single vendor for smoke test'
+        required: false
+        type: string
+      end_date:
+        description: 'Optional historical end date (YYYY-MM-DD)'
+        required: false
+        type: string
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: weekly-intelligence
   cancel-in-progress: false
 jobs:
   digest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     env:
       LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
       LLM_MODEL: ${{ vars.LLM_MODEL }}
@@ -21,38 +29,25 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-      GH_TOKEN: ${{ github.token }}
+      COMPANY: ${{ inputs.company }}
+      END_DATE: ${{ inputs.end_date }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -v
-      - name: Restore last private snapshot
+      - name: Research dated product developments
         run: |
-          mkdir -p private_data
-          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=radar-state&per_page=100" --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .workflow_run.id // empty')
-          if [ -n "$run_id" ]; then gh run download "$run_id" -n radar-state -D private_data; fi
-      - name: Scan validated sources
-        run: python -m monitor scan --output private_data/weekly-candidates.json
-        continue-on-error: true
-      - name: Preserve snapshot
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: radar-state
-          path: private_data/radar.sqlite
-          retention-days: 90
-          if-no-files-found: warn
-      - name: Generate draft
-        run: python -m intel.weekly
+          args=()
+          if [ -n "$COMPANY" ]; then args+=(--company "$COMPANY"); fi
+          if [ -n "$END_DATE" ]; then args+=(--end "$END_DATE"); fi
+          python -m intel.research "${args[@]}"
       - name: Upload private digest
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: weekly-digest
-          path: |
-            private_data/weekly-digest.json
-            private_data/weekly-candidates.json
+          path: private_data/weekly-digest.json
           retention-days: 30
           if-no-files-found: warn
