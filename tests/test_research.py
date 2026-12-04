@@ -25,3 +25,21 @@ class ResearchTests(unittest.TestCase):
         responses=iter([json.dumps([self.item]),'{"accept":false}'])
         f,c,e=research_vendor(vendor,self.start,self.end,None,{},ask=lambda *a:next(responses),fetch=lambda *a:self.page)
         self.assertFalse(f); self.assertFalse(e)
+
+    def test_malformed_links_do_not_abort(self):
+        html='<a href="https://[bad/releases">Bad</a><a href="/releases/2026">Good</a>'
+        self.assertEqual(len(eligible_links(html,"https://example.com/")),1)
+
+    def test_diagnostic_does_not_leak(self):
+        from intel.research import diagnostic
+        self.assertEqual(diagnostic(ValueError("secret-value"),"source_fetch")["reason"],"Unexpected value; inspect stage and source configuration")
+        self.assertEqual(diagnostic(ValueError("Insufficient extracted content"),"source_fetch")["reason"],"Insufficient extracted content")
+
+    def test_failed_source_stage(self):
+        vendor={"name":"Test","sources":[{"url":self.page["url"],"segment":"Search & Discovery"}]}
+        def fail(*args):
+            raise ValueError("Insufficient extracted content")
+        f,c,e=research_vendor(vendor,self.start,self.end,None,{},fetch=fail)
+        self.assertFalse(f)
+        self.assertEqual(e[0]["stage"],"source_fetch")
+        self.assertEqual(e[0]["reason"],"Insufficient extracted content")
