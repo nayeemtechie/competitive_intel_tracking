@@ -11,12 +11,31 @@ import time
 USER_AGENT = "CommerceProductRadar/0.1"
 MAX_BYTES = 2_000_000
 
+# Exact, reviewed vendor aliases only. Never infer trust from a hostname suffix.
+REDIRECT_GROUPS = (frozenset({"changelog.algolia.com", "www.algolia.com", "algolia.com"}),)
+
+class RedirectBlocked(ValueError):
+    def __init__(self, source, target):
+        super().__init__("Cross-origin or non-HTTPS redirect; validate canonical URL")
+        self.source_host = source.hostname
+        self.target_host = target.hostname
+        self.target_scheme = target.scheme if target.scheme in ("http","https") else "other"
+        self.robots_request = source.path == "/robots.txt"
+
 class SameOriginRedirect(HTTPRedirectHandler):
+    # Collector follows approved redirects explicitly so each hop receives a robots check.
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        old, new = urlsplit(req.full_url), urlsplit(newurl)
-        if new.scheme != "https" or new.netloc != old.netloc:
-            raise ValueError("Cross-origin or non-HTTPS redirect; validate canonical URL")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        return None
+
+def redirect_target(url, location):
+    from urllib.parse import urljoin
+    old, new = urlsplit(url), urlsplit(urljoin(url, location))
+    trusted = new.hostname == old.hostname or any(
+        old.hostname in group and new.hostname in group for group in REDIRECT_GROUPS)
+    if (new.scheme != "https" or not trusted or not new.hostname or new.username or
+            new.password or new.port not in (None,443)):
+        raise RedirectBlocked(old,new)
+    return new.geturl()
 
 class TextExtractor(HTMLParser):
     SKIP = {"script", "style", "noscript", "nav", "footer", "header", "svg", "template"}
@@ -61,7 +80,7 @@ class Collector:
         self.opener = build_opener(SameOriginRedirect())
         self.robots = {}
         self.last_request = {}
-    def _open(self, url, headers=None):
+    def _open_once(self, url, headers=None):
         parts = urlsplit(url)
         if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.port not in (None, 443):
             raise ValueError("Only configured public HTTPS sources on port 443 are supported")
@@ -70,6 +89,23 @@ class Collector:
         time.sleep(max(0, delay - (time.monotonic() - self.last_request.get(host, 0))))
         self.last_request[host] = time.monotonic()
         return self.opener.open(Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})}), timeout=self.timeout)
+    def _open(self, url, headers=None, robots_request=False):
+        for hop in range(6):
+            try:
+                return self._open_once(url, headers)
+            except HTTPError as exc:
+                if exc.code not in (301,302,303,307,308) or not exc.headers.get("Location"):
+                    raise
+                with exc:
+                    target = redirect_target(url, exc.headers["Location"])
+                if hop == 5:
+                    raise ValueError("Redirect limit exceeded")
+                if not robots_request:
+                    self._allowed(target)
+                # Do not forward conditional headers to another resource.
+                url, headers = target, None
+        raise ValueError("Redirect limit exceeded")
+
     @staticmethod
     def _read(response):
         raw = response.read(MAX_BYTES + 1)
@@ -82,7 +118,7 @@ class Collector:
         if host not in self.robots:
             rp = RobotFileParser()
             try:
-                with self._open("https://" + host + "/robots.txt") as response:
+                with self._open("https://" + host + "/robots.txt", robots_request=True) as response:
                     rp.parse(self._read(response).splitlines())
             except HTTPError as exc:
                 if exc.code not in (404, 410):

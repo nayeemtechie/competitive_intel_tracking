@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, urldefrag
 from urllib.error import HTTPError, URLError
-from monitor.collector import Collector, normalize_html
+from monitor.collector import Collector, normalize_html, RedirectBlocked
 from .llm import settings, complete
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +72,7 @@ def fetch_page(collector,url):
         if response.headers.get_content_type() not in ("text/html","application/xhtml+xml"):
             raise ValueError("Unsupported content type")
         html=collector._read(response)
+        url=response.geturl()
     content=normalize_html(html)
     if len(content)<80: raise ValueError("Insufficient extracted content")
     return {"url":url,"text":content[:MAX_TEXT],"links":eligible_links(html,url)}
@@ -106,7 +107,11 @@ def validate_item(item,pages,start,end):
 def diagnostic(exc, stage):
     # Never log response bodies, credentials, arbitrary exception strings or model output.
     detail={"stage":stage,"error_type":type(exc).__name__}
-    if isinstance(exc, HTTPError):
+    if isinstance(exc, RedirectBlocked):
+        detail.update({"reason":"Redirect target not approved or HTTPS required",
+                       "source_host":exc.source_host,"target_host":exc.target_host,
+                       "target_scheme":exc.target_scheme,"robots_request":exc.robots_request})
+    elif isinstance(exc, HTTPError):
         detail["http_status"]=exc.code
     elif isinstance(exc, json.JSONDecodeError):
         detail["reason"]="Invalid JSON returned by parser"
