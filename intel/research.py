@@ -7,6 +7,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, urldefrag
+from urllib.error import HTTPError, URLError
 from monitor.collector import Collector, normalize_html
 from .llm import settings, complete
 
@@ -51,8 +52,11 @@ def eligible_links(html, base):
     origin=urlsplit(base)
     result=[]; seen=set()
     for href,label in parser.items:
-        url=urldefrag(urljoin(base,href))[0]
-        p=urlsplit(url)
+        try:
+            url=urldefrag(urljoin(base,href or ''))[0]
+            p=urlsplit(url)
+        except (ValueError, TypeError):
+            continue
         if p.scheme!="https" or p.netloc!=origin.netloc or p.username or p.password or p.query or url==base or url in seen:
             continue
         label=" ".join(label.split())[:180]
@@ -99,14 +103,33 @@ def validate_item(item,pages,start,end):
     if not date_matches(published,item["date_quote"]): return None
     return {**{k:item[k] for k in KEYS},"source_url":page["url"],"status":"draft","verification":"requires_human_review"}
 
+def diagnostic(exc, stage):
+    # Never log response bodies, credentials, arbitrary exception strings or model output.
+    detail={"stage":stage,"error_type":type(exc).__name__}
+    if isinstance(exc, HTTPError):
+        detail["http_status"]=exc.code
+    elif isinstance(exc, json.JSONDecodeError):
+        detail["reason"]="Invalid JSON returned by parser"
+    elif isinstance(exc, PermissionError):
+        detail["reason"]="Source blocked by access policy"
+    elif isinstance(exc, URLError):
+        detail["reason"]="Network or TLS failure"
+    elif isinstance(exc, ValueError):
+        known={"Cross-origin or non-HTTPS redirect; validate canonical URL","Response exceeds collection limit",
+               "Unsupported content type","Insufficient extracted content","Only configured public HTTPS sources on port 443 are supported",
+               "Expected findings array"}
+        detail["reason"]=str(exc) if str(exc) in known else "Unexpected value; inspect stage and source configuration"
+    return detail
+
 def research_vendor(vendor,start,end,collector,config,ask=complete,fetch=fetch_page):
     findings=[]; coverage=[]; errors=[]
     for source in vendor["sources"]:
-        pages=[]; attempted=[]
+        pages=[]; attempted=[]; stage='source_fetch'
         try:
             page=fetch(collector,source["url"]); pages.append(page)
             links=page["links"]
             if links:
+                stage='research_planning'
                 choice=decode(ask(RESEARCH,json.dumps({"vendor":vendor["name"],"start":str(start),"end":str(end),"links":links}),config))
                 ids=choice.get("followups",[]) if isinstance(choice,dict) else []
                 if not isinstance(ids,list): ids=[]
@@ -115,9 +138,10 @@ def research_vendor(vendor,start,end,collector,config,ask=complete,fetch=fetch_p
                     try:
                         pages.append(fetch(collector,url)); attempted.append({"url":url,"status":"accessible"})
                     except Exception as exc:
-                        attempted.append({"url":url,"status":"error","error_type":type(exc).__name__})
+                        attempted.append({"url":url,"status":"error",**diagnostic(exc,"followup_fetch")})
             coverage.append({"company":vendor["name"],"segment":source["segment"],"url":source["url"],
                              "status":"accessible","followups":attempted,"note":"Access checked; completeness not guaranteed"})
+            stage='product_analysis'
             raw=decode(ask(ANALYZE,json.dumps({"company":vendor["name"],"segment":source["segment"],
                     "start":str(start),"end":str(end),"sources":[{"source_id":i,"url":p["url"],"text":p["text"]} for i,p in enumerate(pages)]}),config))
             if not isinstance(raw,list): raise ValueError("Expected findings array")
@@ -125,12 +149,15 @@ def research_vendor(vendor,start,end,collector,config,ask=complete,fetch=fetch_p
                 checked=validate_item(item,pages,start,end)
                 if not checked: continue
                 page=pages[item["source_id"]]
+                stage='evidence_review'
                 verdict=decode(ask(VERIFY,json.dumps({"company":vendor["name"],"finding":checked,"source_text":page["text"]}),config))
                 if isinstance(verdict,dict) and verdict.get("accept") is True:
                     findings.append({**checked,"company":vendor["name"],"segment":source["segment"],"verification":"model_reviewed_requires_human_review"})
         except Exception as exc:
-            errors.append({"company":vendor["name"],"url":source["url"],"error_type":type(exc).__name__})
-            coverage.append({"company":vendor["name"],"segment":source["segment"],"url":source["url"],"status":"incomplete","error_type":type(exc).__name__})
+            detail=diagnostic(exc,stage)
+            errors.append({"company":vendor["name"],"url":source["url"],**detail})
+            coverage.append({"company":vendor["name"],"segment":source["segment"],"url":source["url"],"status":"incomplete",**detail})
+            print("RESEARCH ERROR",vendor["name"],json.dumps(detail),flush=True)
     return findings,coverage,errors
 
 def main():
