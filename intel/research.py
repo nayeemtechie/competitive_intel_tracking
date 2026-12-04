@@ -165,6 +165,15 @@ def research_vendor(vendor,start,end,collector,config,ask=complete,fetch=fetch_p
             print("RESEARCH ERROR",vendor["name"],json.dumps(detail),flush=True)
     return findings,coverage,errors
 
+def select_vendors(vendors, names=None):
+    requested = {" ".join(name.split()).casefold() for name in (names or []) if name.strip()}
+    if not requested:
+        return vendors
+    lookup = {" ".join(v["name"].split()).casefold(): v for v in vendors}
+    if requested - lookup.keys():
+        raise ValueError("Unknown company. Valid companies: " + ", ".join(v["name"] for v in vendors))
+    return [v for v in vendors if " ".join(v["name"].split()).casefold() in requested]
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--end",type=date.fromisoformat,default=datetime.now(ZoneInfo("Asia/Kolkata")).date()-timedelta(days=1))
@@ -174,8 +183,11 @@ def main():
     if (ROOT/"site").resolve() in (args.output.resolve(),*args.output.resolve().parents): p.error("Private output only")
     start=args.end-timedelta(days=6)
     vendors=json.loads((ROOT/"site/vendors.json").read_text())
-    selected=[v for v in vendors if not args.company or v["name"] in args.company]
-    if args.company and set(args.company)!={v["name"] for v in selected}: p.error("Unknown company")
+    try:
+        selected=select_vendors(vendors,args.company)
+    except ValueError as exc:
+        p.error(str(exc))
+    print("Selected vendors:", ", ".join(v["name"] for v in selected), flush=True)
     config=settings(); collector=Collector(timeout=12)
     findings=[]; coverage=[]; errors=[]
     for vendor in selected:

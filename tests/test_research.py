@@ -43,3 +43,15 @@ class ResearchTests(unittest.TestCase):
         self.assertFalse(f)
         self.assertEqual(e[0]["stage"],"source_fetch")
         self.assertEqual(e[0]["reason"],"Insufficient extracted content")
+
+    def test_vendor_selection(self):
+        from intel.research import select_vendors
+        vendors=[{"name":"Coveo"},{"name":"Algolia"},{"name":"Dynamic Yield"}]
+        for name in ("coveo","COVEO"," Coveo "):
+            self.assertEqual(select_vendors(vendors,[name]),[vendors[0]])
+        self.assertEqual(select_vendors(vendors,["dynamic   yield"]),[vendors[2]])
+        self.assertEqual(select_vendors(vendors,["coveo","ALGOLIA"]),vendors[:2])
+        self.assertEqual(select_vendors(vendors,[]),vendors)
+        self.assertEqual(select_vendors(vendors,[" "]),vendors)
+        with self.assertRaisesRegex(ValueError,"Valid companies: Coveo"):
+            select_vendors(vendors,["unknown"])
