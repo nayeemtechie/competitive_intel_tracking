@@ -32,8 +32,8 @@ jobs:
       COMPANY: ${{ inputs.company }}
       END_DATE: ${{ inputs.end_date }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -v
@@ -45,7 +45,7 @@ jobs:
           python -m intel.research "${args[@]}"
       - name: Upload private digest
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: weekly-digest
           path: private_data/weekly-digest.json
