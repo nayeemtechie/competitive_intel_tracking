@@ -13,7 +13,13 @@ DATE_RE=re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|"+MONTH+r"\s+\d{1,2}(?:st|nd|rd|th)?
 def norm(s):
     return " ".join(unicodedata.normalize("NFC",s).split())
 def parse_date(s):
-    match=DATE_RE.search(norm(s))
+    # ISO 8601 timestamps have a T immediately after the calendar date.
+    normalized=norm(s)
+    iso=re.match(r"^(\d{4}-\d{2}-\d{2})[Tt]\d{2}:\d{2}",normalized)
+    if iso:
+        try: return date.fromisoformat(iso.group(1))
+        except ValueError: return None
+    match=DATE_RE.search(normalized)
     if not match: return None
     value=re.sub(r"(\d)(st|nd|rd|th)\b",r"\1",match.group(),flags=re.I).replace(",","")
     value=re.sub(r"\bSept\b","Sep",value,flags=re.I)
