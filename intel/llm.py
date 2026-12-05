@@ -52,6 +52,20 @@ def complete(system, prompt, config):
         return "".join(x["text"] for x in data["content"] if x["type"]=="text")
     return data["choices"][0]["message"]["content"]
 
+def safe_api_error(body):
+    # Allowlisted fields only: never log provider messages, headers, keys or echoed input.
+    try: err=json.loads(body).get("error",{})
+    except (ValueError,AttributeError): err={}
+    if not isinstance(err,dict): err={}
+    codes={"insufficient_quota","rate_limit_exceeded","invalid_request_error","invalid_value","unsupported_value",
+           "unknown_parameter","unsupported_parameter","missing_required_parameter","model_not_found","invalid_api_key",
+           "context_length_exceeded","invalid_type","invalid_parameter"}
+    params={"model","tools","tools[0]","tools[0].type","tools[0].filters","tools[0].filters.allowed_domains",
+            "tool_choice","max_tool_calls","max_output_tokens","include","input","temperature"}
+    return {"api_error_code":err.get("code") if isinstance(err.get("code"),str) and err["code"] in codes else "unclassified",
+            "api_error_type":err.get("type") if isinstance(err.get("type"),str) and err["type"] in codes else "unclassified",
+            "api_error_param":err.get("param") if isinstance(err.get("param"),str) and err["param"] in params else None}
+
 def request_json(url,payload,headers,timeout,usage=None,kind="analysis"):
     for attempt in range(3):
         req=Request(url,data=json.dumps(payload).encode(),headers={**headers,"Content-Type":"application/json"},method="POST")
@@ -62,11 +76,10 @@ def request_json(url,payload,headers,timeout,usage=None,kind="analysis"):
                               "web_tool_calls":sum(x.get("type")=="web_search_call" for x in data.get("output",[]))})
             return data
         except HTTPError as exc:
-            code=None
-            try: code=json.loads(exc.read(16384)).get("error",{}).get("code")
-            except Exception: pass
-            if usage is not None: usage.append({"kind":kind,"status":"error","http_status":exc.code,
-                                                "error_code":code if code in ("insufficient_quota","rate_limit_exceeded") else None})
+            detail=safe_api_error(exc.read(16384))
+            exc.safe_detail=detail
+            code=detail["api_error_code"]
+            if usage is not None: usage.append({"kind":kind,"status":"error","http_status":exc.code,**detail})
             if code=="insufficient_quota" or exc.code not in (429,500,502,503,504) or attempt==2: raise
             retry=exc.headers.get("Retry-After","")
             time.sleep(min(30,max(2**attempt,int(retry) if retry.isdigit() else 0)))

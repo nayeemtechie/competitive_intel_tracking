@@ -16,6 +16,7 @@ from .llm import settings, complete, request_json
 from .research import (ROOT, ANALYZE, VERIFY, RESEARCH, decode, diagnostic,
                        eligible_links, validate_item, select_vendors)
 from .report import write_reports
+from .evidence import extract_records, validate_reference, ANALYZE_IDS
 
 class FeedLinks(HTMLParser):
     def __init__(self):
@@ -63,7 +64,28 @@ def retrieve(collector,url,hosts):
     if len(text)<80: raise ValueError("Insufficient extracted content")
     parser=FeedLinks(); parser.feed(body)
     feeds=[urljoin(final,x) for x in parser.urls if trusted(urljoin(final,x),hosts)]
-    return {"url":final,"text":text[:24000],"links":eligible_links(body,final),"feeds":feeds[:2]}
+    return {"url":final,"text":text[:24000],"links":eligible_links(body,final),"feeds":feeds[:2],"evidence":extract_records(final,body)}
+
+def search_payload(model,prompt):
+    # Minimal documented Responses request. Exact host validation is enforced locally.
+    return {"model":model,"input":prompt,"tools":[{"type":"web_search"}],
+            "tool_choice":"required","max_output_tokens":1500}
+
+def search_preflight(cfg,usage):
+    provider=os.getenv("SEARCH_PROVIDER") or cfg["search_provider"]
+    if provider=="none": return {"status":"disabled"}
+    try:
+        if provider!="openai": raise ValueError("Unsupported search provider")
+        key=os.getenv("OPENAI_API_KEY")
+        if not key: raise ValueError("Missing search provider key")
+        data=request_json("https://api.openai.com/v1/responses",
+            search_payload(os.getenv("SEARCH_MODEL") or cfg["search_model"],"Search for the official OpenAI API documentation and cite its URL."),
+            {"Authorization":"Bearer "+key},90,usage,"search_preflight")
+        if not any(x.get("type")=="web_search_call" and x.get("status")=="completed" for x in data.get("output",[])):
+            return {"status":"failed","reason":"No completed search tool call"}
+        return {"status":"ok"}
+    except Exception as exc:
+        return {"status":"failed",**diagnostic(exc,"search_preflight"),**getattr(exc,"safe_detail",{})}
 
 def discover(vendor,start,end,hosts,cfg,usage):
     provider=os.getenv("SEARCH_PROVIDER") or cfg["search_provider"]
@@ -71,11 +93,11 @@ def discover(vendor,start,end,hosts,cfg,usage):
     if provider!="openai": raise ValueError("Unsupported search provider")
     key=os.getenv("OPENAI_API_KEY")
     if not key: raise ValueError("Missing search provider key")
-    payload={"model":os.getenv("SEARCH_MODEL") or cfg["search_model"],
-             "input":f"Find official dated product launches and feature enhancements for {vendor} from {start} to {end}. Prioritize ecommerce search, discovery, personalization and experimentation. Return citations to original release notes, not summaries or marketing.",
-             "tools":[{"type":"web_search","filters":{"allowed_domains":sorted(hosts)}}],
-             "tool_choice":"required","max_tool_calls":3,"max_output_tokens":1500,
-             "include":["web_search_call.action.sources"]}
+    if cfg.get("search_preflight",{}).get("status")=="failed": return []
+    payload=search_payload(os.getenv("SEARCH_MODEL") or cfg["search_model"],
+        f"Find official dated product launches and feature enhancements for {vendor} from {start} to {end}. "
+        f"Search only these official domains: {', '.join(sorted(hosts))}. Cite original release notes. "
+        "Prioritize commerce search, discovery, personalization and experimentation.")
     data=request_json("https://api.openai.com/v1/responses",payload,{"Authorization":"Bearer "+key},90,usage,"search")
     urls=[]
     for o in data.get("output",[]):
@@ -109,7 +131,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         hits=search(vendor["name"],start,end,hosts,cfg,usage)
         trace.append({"company":vendor["name"],"stage":"web_search","urls":[x["url"] for x in hits]})
     except Exception as exc:
-        hits=[]; errors.append({"company":vendor["name"],**diagnostic(exc,"web_search")})
+        hits=[]; errors.append({"company":vendor["name"],**diagnostic(exc,"web_search"),**getattr(exc,"safe_detail",{})})
     for seg in vendor["segments"]:
         pages=[]; links=list(hits)
         for segment,url,kind in sources:
@@ -136,21 +158,26 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                 trace.append({"company":vendor["name"],"segment":seg,"stage":"planning","selected":[links[i]["url"] for i in selected]})
             pages=list({x["url"]:x for x in pages}.values())[:8]
             if not pages: continue
-            raw=call(ANALYZE,{"company":vendor["name"],"segment":seg,"start":str(start),"end":str(end),
-                             "sources":[{"source_id":i,"url":p["url"],"text":p["text"]} for i,p in enumerate(pages)]})
+            records=list({r["evidence_id"]:r for p in pages for r in p.get("evidence",[])
+                          if str(start)<=r["published_at"]<=str(end)}.values())[:50]
+            trace.append({"company":vendor["name"],"segment":seg,"stage":"evidence","records":records})
+            if not records: continue
+            raw=call(ANALYZE_IDS,{"company":vendor["name"],"segment":seg,"start":str(start),"end":str(end),"evidence":records})
             if not isinstance(raw,list): raise ValueError("Expected findings array")
             for item in raw[:10]:
-                checked=validate_item(item,pages,start,end)
+                checked,reason=validate_reference(item,records,start,end)
                 if not checked:
-                    rejected.append({"company":vendor["name"],"segment":seg,"reason":"invalid date, evidence, source or schema"})
+                    rejected.append({"company":vendor["name"],"segment":seg,"reason":reason})
                     continue
-                verdict=call(VERIFY,{"company":vendor["name"],"finding":checked,"source_text":pages[item["source_id"]]["text"]})
+                record=next(r for r in records if r["evidence_id"]==checked["evidence_id"])
+                verdict=call(VERIFY,{"company":vendor["name"],"finding":checked,"source_text":record["text"],
+                                     "publication_date_evidence":record["date_quote"],"date_origin":record["date_origin"]})
                 if isinstance(verdict,dict) and verdict.get("accept") is True:
                     findings.append({**checked,"company":vendor["name"],"segment":seg,"verification":"model_reviewed_requires_human_review"})
                 else: rejected.append({"company":vendor["name"],"title":checked["title"],"reason":"model evidence review rejected"})
             trace.append({"company":vendor["name"],"segment":seg,"stage":"analysis","pages":[p["url"] for p in pages],"proposed":len(raw)})
         except Exception as exc:
-            errors.append({"company":vendor["name"],"segment":seg,**diagnostic(exc,"analysis")})
+            errors.append({"company":vendor["name"],"segment":seg,**diagnostic(exc,"analysis"),**getattr(exc,"safe_detail",{})})
     return findings,health,errors
 
 def main():
@@ -163,6 +190,10 @@ def main():
     vendors=select_vendors(json.loads((ROOT/"site/vendors.json").read_text()),args.company)
     findings=[]; health=[]; errors=[]; trace=[]; rejected=[]
     collector=Collector(timeout=15)
+    cfg["search_preflight"]=search_preflight(cfg,usage)
+    print("Search preflight:",json.dumps(cfg["search_preflight"]),flush=True)
+    if cfg["search_preflight"]["status"]=="failed":
+        errors.append({"stage":"search_preflight",**cfg["search_preflight"]})
     for vendor in vendors:
         f,h,e=run_vendor(vendor,start,args.end,collector,config,cfg,usage,trace,rejected)
         findings.extend(f); health.extend(h); errors.extend(e)
@@ -176,11 +207,11 @@ def main():
     if not any(h["status"]=="accessible" for h in health): state="failed"
     report={"week_start":str(start),"week_end":str(args.end),"status":"draft","execution_status":state,
             "provider":config["provider"],"model":config["model"],"companies_attempted":[v["name"] for v in vendors],
-            "coverage":health,"findings":findings,"errors":errors,
+            "coverage":health,"findings":findings,"errors":errors,"search_preflight":cfg["search_preflight"],
             "notice":"Model-reviewed drafts; verify original sources before publishing. No findings does not establish no releases."}
     out=ROOT/"private_data"; out.mkdir(exist_ok=True)
     for name,obj in {"weekly-digest":report,"source-health":health,"research-trace":trace,"rejected-findings":rejected,
-                     "llm-usage":usage,"execution-summary":{"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors)}}.items():
+                     "llm-usage":usage,"search-preflight":cfg["search_preflight"],"execution-summary":{"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors)}}.items():
         (out/(name+".json")).write_text(json.dumps(obj,indent=2)+"\n")
     write_reports(report,out)
     if state=="partial": print("::warning::Partial research coverage; inspect source-health and digest artifacts.")
