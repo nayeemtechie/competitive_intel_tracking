@@ -1,0 +1,157 @@
+{
+  "search_provider": "openai",
+  "search_model": "gpt-4.1-mini",
+  "max_search_calls_per_vendor": 1,
+  "max_pages_per_source": 4,
+  "max_llm_attempts": 3,
+  "alternatives": {
+    "Algolia": [
+      [
+        "Search & Discovery",
+        "https://www.algolia.com/blog/"
+      ]
+    ],
+    "Bloomreach": [
+      [
+        "Content Personalization",
+        "https://documentation.bloomreach.com/engagement/changelog"
+      ]
+    ],
+    "Constructor": [
+      [
+        "Search & Discovery",
+        "https://constructor.com/blog"
+      ]
+    ],
+    "Coveo": [
+      [
+        "Search & Discovery",
+        "https://www.coveo.com/blog/"
+      ]
+    ],
+    "Google": [
+      [
+        "Search & Discovery",
+        "https://cloud.google.com/blog/products/retail"
+      ]
+    ],
+    "Zoovu": [
+      [
+        "Search & Discovery",
+        "https://zoovu.com/blog"
+      ]
+    ],
+    "Athos Commerce": [
+      [
+        "Search & Discovery",
+        "https://docs.athoscommerce.com/docs/getting-started-what-is-new"
+      ]
+    ],
+    "HawkSearch": [
+      [
+        "Search & Discovery",
+        "https://userguide.hawksearch.com/docs/release-note-overview"
+      ]
+    ],
+    "Lucidworks": [
+      [
+        "Search & Discovery",
+        "https://doc.lucidworks.com/"
+      ]
+    ],
+    "Netcore Unbxd": [
+      [
+        "Search & Discovery",
+        "https://netcoreunbxd.com/blog/"
+      ]
+    ],
+    "Rezolve Ai": [
+      [
+        "Search & Discovery",
+        "https://support.rezolve.com/hc/en-us"
+      ]
+    ],
+    "Algonomy": [
+      [
+        "Search & Discovery",
+        "https://adaglobal.com/"
+      ],
+      [
+        "Content Personalization",
+        "https://adaglobal.com/"
+      ]
+    ],
+    "Adobe Target": [
+      [
+        "Content Personalization",
+        "https://experienceleague.adobe.com/en/docs/release-notes/experience-cloud/current"
+      ]
+    ],
+    "Insider One": [
+      [
+        "Content Personalization",
+        "https://insiderone.com/"
+      ]
+    ],
+    "Mastercard Dynamic Yield": [
+      [
+        "Content Personalization",
+        "https://support.dynamicyield.com/hc/en-us/articles/360037790693-New-Releases"
+      ],
+      [
+        "Content Personalization",
+        "https://www.dynamicyield.com/"
+      ]
+    ],
+    "Optimizely": [
+      [
+        "Content Personalization",
+        "https://docs.developers.optimizely.com/"
+      ]
+    ],
+    "Salesforce": [
+      [
+        "Content Personalization",
+        "https://help.salesforce.com/s/articleView?id=release-notes.rn_change_log.htm&language=en_US&type=5"
+      ],
+      [
+        "Content Personalization",
+        "https://www.salesforce.com/blog/"
+      ]
+    ],
+    "SAP Emarsys / Engagement Cloud": [
+      [
+        "Content Personalization",
+        "https://help.sap.com/"
+      ],
+      [
+        "Content Personalization",
+        "https://emarsys.com/learn/blog/"
+      ]
+    ],
+    "CleverTap": [
+      [
+        "Content Personalization",
+        "https://docs.clevertap.com/docs/whats-new"
+      ]
+    ],
+    "Kameleoon": [
+      [
+        "Content Personalization",
+        "https://docs.kameleoon.com/"
+      ]
+    ],
+    "MoEngage": [
+      [
+        "Content Personalization",
+        "https://help.moengage.com/"
+      ]
+    ],
+    "Monetate": [
+      [
+        "Content Personalization",
+        "https://docs.monetate.com/docs/release-notes"
+      ]
+    ]
+  }
+}

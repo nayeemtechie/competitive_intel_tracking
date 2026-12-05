@@ -1,6 +1,8 @@
 """Configurable OpenAI-compatible and Anthropic HTTP adapters."""
 import json
 import os
+import time
+from urllib.error import HTTPError, URLError
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
@@ -45,10 +47,30 @@ def complete(system, prompt, config):
                    "messages":[{"role":"system","content":system},{"role":"user","content":prompt}]}
         if provider in ("gemini","compatible"):
             payload["max_tokens"] = payload.pop("max_completion_tokens")
-    request = Request(config["base_url"]+path, data=json.dumps(payload).encode(),
-                      headers={**headers,"Content-Type":"application/json"},method="POST")
-    with urlopen(request,timeout=config["timeout_seconds"]) as response:
-        data = json.load(response)
+    data = request_json(config["base_url"]+path,payload,headers,config["timeout_seconds"],config.get("usage_log"),"analysis")
     if provider == "anthropic":
         return "".join(x["text"] for x in data["content"] if x["type"]=="text")
     return data["choices"][0]["message"]["content"]
+
+def request_json(url,payload,headers,timeout,usage=None,kind="analysis"):
+    for attempt in range(3):
+        req=Request(url,data=json.dumps(payload).encode(),headers={**headers,"Content-Type":"application/json"},method="POST")
+        try:
+            with urlopen(req,timeout=timeout) as response: data=json.load(response)
+            if usage is not None:
+                usage.append({"kind":kind,"model":payload.get("model"),"status":"ok","usage":data.get("usage",{}),
+                              "web_tool_calls":sum(x.get("type")=="web_search_call" for x in data.get("output",[]))})
+            return data
+        except HTTPError as exc:
+            code=None
+            try: code=json.loads(exc.read(16384)).get("error",{}).get("code")
+            except Exception: pass
+            if usage is not None: usage.append({"kind":kind,"status":"error","http_status":exc.code,
+                                                "error_code":code if code in ("insufficient_quota","rate_limit_exceeded") else None})
+            if code=="insufficient_quota" or exc.code not in (429,500,502,503,504) or attempt==2: raise
+            retry=exc.headers.get("Retry-After","")
+            time.sleep(min(30,max(2**attempt,int(retry) if retry.isdigit() else 0)))
+        except (URLError,TimeoutError):
+            if usage is not None: usage.append({"kind":kind,"status":"network_error"})
+            if attempt==2: raise
+            time.sleep(2**attempt)
