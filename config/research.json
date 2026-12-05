@@ -1,7 +1,7 @@
 {
   "search_provider": "openai",
   "search_model": "gpt-4.1-mini",
-  "max_search_calls_per_vendor": 1,
+  "max_search_calls_per_vendor": 2,
   "max_pages_per_source": 4,
   "max_llm_attempts": 3,
   "alternatives": {
@@ -9,6 +9,10 @@
       [
         "Search & Discovery",
         "https://www.algolia.com/blog/"
+      ],
+      [
+        "Search & Discovery",
+        "https://www.algolia.com/blog/product/"
       ]
     ],
     "Bloomreach": [
@@ -21,12 +25,24 @@
       [
         "Search & Discovery",
         "https://constructor.com/blog"
+      ],
+      [
+        "Search & Discovery",
+        "https://docs.constructor.com/docs/home-whats-new-in-our-docs"
       ]
     ],
     "Coveo": [
       [
         "Search & Discovery",
         "https://www.coveo.com/blog/"
+      ],
+      [
+        "Search & Discovery",
+        "https://docs.coveo.com/resources/product-news/coveo-product-documentation-changes"
+      ],
+      [
+        "Search & Discovery",
+        "https://ir.coveo.com/en/news-events/press-releases"
       ]
     ],
     "Google": [
@@ -85,6 +101,14 @@
       [
         "Content Personalization",
         "https://experienceleague.adobe.com/en/docs/release-notes/experience-cloud/current"
+      ],
+      [
+        "Content Personalization",
+        "https://developer.adobe.com/client-sdks/solution/adobe-target/release-notes"
+      ],
+      [
+        "Content Personalization",
+        "https://experienceleague.adobe.com/en/docs/target/using/release-notes/release-notes"
       ]
     ],
     "Insider One": [

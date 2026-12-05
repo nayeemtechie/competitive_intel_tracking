@@ -1,0 +1,57 @@
+[
+  {
+    "company": "Algolia",
+    "date": "2025-03-21",
+    "url": "https://www.algolia.com/blog/product/introducing-neuralsearch-presets",
+    "feature": "NeuralSearch Presets",
+    "keywords": [
+      "neuralsearch",
+      "preset"
+    ],
+    "markup": "<article><h1>Introducing NeuralSearch Presets</h1><p>Published: March 21, 2025</p><p>Ready-to-use presets allow NeuralSearch customers to choose keyword and semantic blending.</p></article>"
+  },
+  {
+    "company": "Coveo",
+    "date": "2026-03-23",
+    "url": "https://ir.coveo.com/en/news-events/press-releases/detail/479/coveo-redefines-ecommerce-discovery-with-search-native",
+    "feature": "Conversational Product Discovery",
+    "keywords": [
+      "conversational",
+      "product discovery"
+    ],
+    "markup": "<article><h1>Coveo Conversational Product Discovery</h1><p>MONTREAL, March 23, 2026 /PRNewswire/</p><p>Coveo announced conversational product discovery within commerce search.</p></article>"
+  },
+  {
+    "company": "Bloomreach",
+    "date": "2025-01-08",
+    "url": "https://documentation.bloomreach.com/discovery/changelog/release-2025-01",
+    "feature": "Multilingual semantic search",
+    "keywords": [
+      "semantic search",
+      "bulgarian"
+    ],
+    "markup": "<article><h1>Release 2025-01</h1><p>January 8th, 2025</p><p>Release date: January 8, 2025</p><p>Semantic Search expands support to Bulgarian and Croatian catalogs.</p></article>"
+  },
+  {
+    "company": "Constructor",
+    "date": "2025-11-06",
+    "url": "https://constructor.com/blog/introducing-ai-product-insights-agent",
+    "feature": "AI Product Insights Agent",
+    "keywords": [
+      "product insights",
+      "agent"
+    ],
+    "markup": "<article><h1>AI Product Insights Agent</h1><p>November 6, 2025</p><p>The Product Insights Agent enables conversational commerce on product detail pages.</p></article>"
+  },
+  {
+    "company": "Adobe Target",
+    "date": "2026-04-07",
+    "url": "https://developer.adobe.com/client-sdks/solution/adobe-target/release-notes",
+    "feature": "iOS Target 5.1.0",
+    "keywords": [
+      "5.1.0",
+      "prefetchcontent"
+    ],
+    "markup": "<main><h2>April 7, 2026</h2><h3>iOS Target 5.1.0</h3><p>Added a timeout parameter for prefetchContent API requests.</p><h2>March 28, 2025</h2><p>Older SDK release.</p></main>"
+  }
+]

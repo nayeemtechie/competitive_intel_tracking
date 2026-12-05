@@ -1,0 +1,56 @@
+"""Deterministic URL hygiene and article-first discovery."""
+import re
+from urllib.parse import urlsplit,urlunsplit,parse_qsl,urlencode,urljoin
+from html.parser import HTMLParser
+TRACKING={"gclid","fbclid","msclkid","mc_cid","mc_eid","_hsenc","_hsmi"}
+def clean_url(url):
+    try:
+        p=urlsplit(url)
+        if p.scheme!="https" or not p.hostname or p.username or p.password or p.port not in (None,443): return None
+        pairs=[(k,v) for k,v in parse_qsl(p.query,keep_blank_values=True) if not k.lower().startswith("utm_") and k.lower() not in TRACKING]
+        return urlunsplit((p.scheme,p.netloc.lower(),p.path or "/",urlencode(pairs),""))
+    except (ValueError,TypeError): return None
+def article_score(url,label=""):
+    path=urlsplit(url).path.strip("/").lower()
+    parts=path.split("/")
+    if not path or parts[-1] in {"blog","news","changelog","release-notes","docs","resources","updates","product","press-releases","whats-new"}: return 0
+    if re.search(r"/(?:tag|category|author|page|label)/", "/"+path+"/"): return -1
+    score=0
+    if re.search(r"(?:blog|news|release|changelog|announcement|press|product-update|whats-new)",path): score+=4
+    if len(parts[-1])>=15 and "-" in parts[-1]: score+=3
+    if re.search(r"introduc|launch|release|enhanc|new feature|product update|available",label,re.I): score+=3
+    return score
+def rank_links(links,hosts):
+    unique={}
+    for x in links:
+        u=clean_url(x.get("url",""))
+        if not u or urlsplit(u).hostname not in hosts: continue
+        label=x.get("label","")
+        row={"url":u,"label":label}
+        if u not in unique or article_score(u,label)>article_score(u,unique[u]["label"]): unique[u]=row
+    return sorted(unique.values(),key=lambda x:article_score(x["url"],x["label"]),reverse=True)
+class Anchors(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True);self.active=None;self.rows=[]
+    def handle_starttag(self,tag,attrs):
+        if tag=="a": self.active=[dict(attrs).get("href",""),""]
+    def handle_data(self,data):
+        if self.active: self.active[1]+=data
+    def handle_endtag(self,tag):
+        if tag=="a" and self.active:
+            self.rows.append(self.active);self.active=None
+def article_links(html,base,hosts):
+    p=Anchors();p.feed(html)
+    rows=[]
+    for u,label in p.rows:
+        try:
+            if u: rows.append({"url":urljoin(base,u),"label":" ".join(label.split())[:180]})
+        except ValueError: continue
+    return [r for r in rank_links(rows,hosts) if r["url"]!=clean_url(base) and article_score(r["url"],r["label"])>0][:80]
+def search_prompt(vendor,start,end,hosts,fallback=False):
+    sites=" OR ".join("site:"+h for h in sorted(hosts))
+    objective=("Search alternative official technical docs, press release detail pages, and individual product blog posts; exclude changelog homepages and listing pages."
+               if fallback else "Find individual dated release-note entries or launch articles, not homepages, category pages or generic changelog indexes.")
+    return (f"{vendor} {start} through {end}. {objective} Search queries restricted to ({sites}). "
+            "Look for commerce search, product discovery, personalization, experimentation and API enhancements. "
+            "Cite each original article URL separately with its publication date. If no individual article is found, say so. Do not invent URLs.")

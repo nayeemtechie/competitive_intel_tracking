@@ -35,6 +35,8 @@ class Metadata(HTMLParser):
         a=dict(attrs)
         if tag=="meta" and (a.get("property") or a.get("name") or a.get("itemprop") or "").lower() in ("article:published_time","datepublished","pubdate","publication_date","publishdate"):
             if a.get("content"): self.dates.append((a["content"],"publication_metadata"))
+        if tag=="time" and a.get("itemprop")=="datePublished" and a.get("datetime"):
+            self.dates.append((a["datetime"],"time_publication"))
         if tag=="script" and a.get("type")=="application/ld+json":
             self.ld=True; self.buf=[]
     def handle_data(self,data):
@@ -70,12 +72,24 @@ def extract_records(url,html,start=None,end=None):
     # Date headings scope their own text until the next date heading. Avoid dates in prose or footer copyright.
     headings=[]
     for i,line in enumerate(lines):
-        m=DATE_RE.match(line)
-        if m and len(line)<=180 and (m.end()==len(line) or line[m.end():].lstrip().startswith((":","—","–","-"))):
+        prefix=re.match(r"^(?:published(?: on)?|release date|publication date)\s*:\s*",line,re.I)
+        candidate=line[prefix.end():] if prefix else line
+        m=DATE_RE.match(candidate)
+        if m and len(line)<=180 and (m.end()==len(candidate) or candidate[m.end():].lstrip().startswith((":","—","–","-"))):
             headings.append((i,m.group(),parse_date(m.group())))
+        elif len(line)<=240 and re.match(r"^[A-Z][A-Z ,.-]{2,60},\s*",line):
+            m=DATE_RE.search(line)
+            if m and re.search(r"PRNewswire|Business Wire|GlobeNewswire",line,re.I):
+                headings.append((i,m.group(),parse_date(m.group())))
+    compact=[]
+    for i,q,d in headings:
+        if compact and compact[-1][2]==d and i-compact[-1][0]<=2: continue
+        compact.append((i,q,d))
+    headings=compact
     for n,(i,q,d) in enumerate(headings):
         stop=headings[n+1][0] if n+1<len(headings) else len(lines)
-        add(d,q,"visible_date_heading","\n".join(lines[i:min(stop,i+12)]))
+        begin=max(0,i-1) if len(headings)==1 else i
+        add(d,q,"visible_date_heading","\n".join(lines[begin:min(stop,i+16)]))
     # Metadata may describe a single article, not a dated multi-release listing.
     dates={parse_date(q) for q,_ in parser.dates if parse_date(q)}
     if not headings and len(dates)==1:
