@@ -10,6 +10,7 @@ from .evidence import ANALYZE_IDS,validate_reference
 from monitor.collector import Collector
 from .discovery import clean_url,article_key
 from .report import write_reports
+from .structured import analyze_structured
 
 def expected_match(case,f):
     return article_key(f["source_url"])==article_key(case["url"]) and f["published_at"]==case["date"] and all(k.casefold() in (f["title"]+" "+f["summary"]+" "+f["evidence_quote"]).casefold() for k in case["keywords"])
@@ -31,7 +32,15 @@ def direct(case,vendor,start,end,collector,config,cfg,fetch=retrieve,ask=complet
         if not records:
             stages[stage]="miss";return row
         stages[stage]="passed";stage="analysis"
-        raw=decode(ask(ANALYZE_IDS,json.dumps({"company":case["company"],"segment":vendor["segments"][0],"start":str(start),"end":str(end),"evidence":records}),config))
+        row["schema_diagnostics"]=[]
+        raw=analyze_structured({"company":case["company"],"segment":vendor["segments"][0],"start":str(start),"end":str(end),"evidence":records},records,start,end,config,ask,row["schema_diagnostics"])
+        for event in row["schema_diagnostics"]:
+            row["rejected"].extend(event["issues"])
+        if not raw and any(event["issues"] for event in row["schema_diagnostics"]):
+            stages["analysis"]="passed"
+            stages["reference_validation"]="miss"
+            stages["expected_match"]="miss"
+            return row
         if not isinstance(raw,list): raise ValueError("Expected findings array")
         stages[stage]="passed" if raw else "miss"
         for item in raw[:5]:

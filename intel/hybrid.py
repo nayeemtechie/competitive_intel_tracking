@@ -16,6 +16,7 @@ from .llm import settings, complete, request_json
 from .research import (ROOT, ANALYZE, VERIFY, RESEARCH, decode, diagnostic,
                        eligible_links, validate_item, select_vendors)
 from .report import write_reports
+from .structured import analyze_structured
 from .discovery import clean_url, rank_links, article_links, article_score, search_prompt, article_key, irrelevant
 from .evidence import extract_records, validate_reference, ANALYZE_IDS
 
@@ -191,7 +192,12 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                           if str(start)<=r["published_at"]<=str(end)}.values())[:50]
             trace.append({"company":vendor["name"],"segment":seg,"stage":"evidence","records":records})
             if not records: continue
-            raw=call(ANALYZE_IDS,{"company":vendor["name"],"segment":seg,"start":str(start),"end":str(end),"evidence":records})
+            schema_log=[]
+            raw=analyze_structured({"company":vendor["name"],"segment":seg,"start":str(start),"end":str(end),"evidence":records},records,start,end,config,ask,schema_log)
+            for event in schema_log:
+                trace.append({"company":vendor["name"],"segment":seg,**event})
+                for reason in event["issues"]:
+                    rejected.append({"company":vendor["name"],"segment":seg,"reason":reason,"attempt":event["attempt"]})
             if not isinstance(raw,list): raise ValueError("Expected findings array")
             for item in raw[:10]:
                 checked,reason=validate_reference(item,records,start,end)

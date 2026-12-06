@@ -47,8 +47,20 @@ def complete(system, prompt, config):
                    "messages":[{"role":"system","content":system},{"role":"user","content":prompt}]}
         if provider in ("gemini","compatible"):
             payload["max_tokens"] = payload.pop("max_completion_tokens")
-    data = request_json(config["base_url"]+path,payload,headers,config["timeout_seconds"],config.get("usage_log"),"analysis")
+    schema=config.get("response_schema")
+    if schema:
+        # OpenAI and Gemini's compatibility API accept response_format.
+        # Anthropic native JSON outputs are model-dependent; use its forced tool schema.
+        if provider in ("openai","gemini") or (provider=="compatible" and config.get("native_schema",False)):
+            payload["response_format"]={"type":"json_schema","json_schema":{"name":"product_findings","strict":True,"schema":schema}}
+        elif provider=="anthropic":
+            payload["tools"]=[{"name":"product_findings","description":"Return validated product findings","input_schema":schema}]
+            payload["tool_choice"]={"type":"tool","name":"product_findings"}
+    data = request_json(config["base_url"]+path,payload,headers,config["timeout_seconds"],config.get("usage_log"),config.get("usage_kind","analysis"))
     if provider == "anthropic":
+        if schema:
+            for x in data["content"]:
+                if x.get("type")=="tool_use" and x.get("name")=="product_findings": return json.dumps(x["input"])
         return "".join(x["text"] for x in data["content"] if x["type"]=="text")
     return data["choices"][0]["message"]["content"]
 
@@ -61,7 +73,7 @@ def safe_api_error(body):
            "unknown_parameter","unsupported_parameter","missing_required_parameter","model_not_found","invalid_api_key",
            "context_length_exceeded","invalid_type","invalid_parameter"}
     params={"model","tools","tools[0]","tools[0].type","tools[0].filters","tools[0].filters.allowed_domains",
-            "tool_choice","max_tool_calls","max_output_tokens","include","input","temperature"}
+            "tool_choice","max_tool_calls","max_output_tokens","include","input","temperature","response_format","response_format.json_schema","tools[0].input_schema"}
     return {"api_error_code":err.get("code") if isinstance(err.get("code"),str) and err["code"] in codes else "unclassified",
             "api_error_type":err.get("type") if isinstance(err.get("type"),str) and err["type"] in codes else "unclassified",
             "api_error_param":err.get("param") if isinstance(err.get("param"),str) and err["param"] in params else None}
