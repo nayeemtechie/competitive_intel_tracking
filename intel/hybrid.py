@@ -16,7 +16,7 @@ from .llm import settings, complete, request_json
 from .research import (ROOT, ANALYZE, VERIFY, RESEARCH, decode, diagnostic,
                        eligible_links, validate_item, select_vendors)
 from .report import write_reports
-from .discovery import clean_url, rank_links, article_links, article_score, search_prompt
+from .discovery import clean_url, rank_links, article_links, article_score, search_prompt, article_key, irrelevant
 from .evidence import extract_records, validate_reference, ANALYZE_IDS
 
 class FeedLinks(HTMLParser):
@@ -96,7 +96,7 @@ def discover(vendor,start,end,hosts,cfg,usage):
     if not key: raise ValueError("Missing search provider key")
     if cfg.get("search_preflight",{}).get("status")=="failed": return []
     payload=search_payload(os.getenv("SEARCH_MODEL") or cfg["search_model"],
-        search_prompt(vendor,start,end,hosts,cfg.get("fallback_search",False)))
+        search_prompt(vendor,start,end,hosts,cfg.get("fallback_search",False)) + (" Exact feature to find: "+cfg["benchmark_feature"] if cfg.get("benchmark_feature") else ""))
     data=request_json("https://api.openai.com/v1/responses",payload,{"Authorization":"Bearer "+key},90,usage,"search")
     urls=[]
     for o in data.get("output",[]):
@@ -112,15 +112,19 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
     sources += [(seg,url,"alternative") for seg,url in cfg["alternatives"].get(vendor["name"],[])]
     hosts={urlsplit(url).hostname for _,url,_ in sources}
     # Explicitly permit only independently configured hostnames; search hits are not trusted by default.
-    health=[]; findings=[]; errors=[]; cache={}
+    health=[]; findings=[]; errors=[]; cache={}; article_cache={}
     def get(url,kind):
         url=clean_url(url)
         if not url: return None
         if url in cache: return cache[url]
+        if kind in ("followup","article_fallback") and irrelevant(url): return None
+        key=article_key(url)
+        if kind in ("followup","article_fallback") and key in article_cache: return article_cache[key]
         try:
             page=fetch(collector,url,hosts)
             cache[url]=page
-            health.append({"company":vendor["name"],"url":url,"kind":kind,"status":"accessible","text_chars":len(page["text"])})
+            if kind in ("followup","article_fallback"): article_cache[key]=page
+            health.append({"company":vendor["name"],"url":url,"kind":kind,"status":"accessible","text_chars":len(page["text"]),"extracted_dates":sorted({r["published_at"] for r in page.get("evidence",[])}),"in_window_dates":sorted({r["published_at"] for r in page.get("evidence",[]) if str(start)<=r["published_at"]<=str(end)}),"date_origins":sorted({r["date_origin"] for r in page.get("evidence",[])})})
             return page
         except Exception as exc:
             detail={"company":vendor["name"],"url":url,"kind":kind,"status":"error",**diagnostic(exc,"source_fetch")}
@@ -178,7 +182,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                 more=fallback()
                 for entry in rank_links(more+[x for p in pages for x in p.get("links",[])],hosts):
                     if entry["url"] in cache or article_score(entry["url"],entry["label"])<=0: continue
-                    if len(cache)>=24: break
+                    if len(cache)>=16: break
                     page=get(entry["url"],"article_fallback")
                     if page and page["text"]: pages.append(page)
                     if any(has_dated(p) for p in pages): break
