@@ -16,6 +16,7 @@ from .llm import settings, complete, request_json
 from .research import (ROOT, ANALYZE, VERIFY, RESEARCH, decode, diagnostic,
                        eligible_links, validate_item, select_vendors)
 from .report import write_reports
+from .discovery import clean_url, rank_links, article_links, article_score, search_prompt
 from .evidence import extract_records, validate_reference, ANALYZE_IDS
 
 class FeedLinks(HTMLParser):
@@ -64,7 +65,7 @@ def retrieve(collector,url,hosts):
     if len(text)<80: raise ValueError("Insufficient extracted content")
     parser=FeedLinks(); parser.feed(body)
     feeds=[urljoin(final,x) for x in parser.urls if trusted(urljoin(final,x),hosts)]
-    return {"url":final,"text":text[:24000],"links":eligible_links(body,final),"feeds":feeds[:2],"evidence":extract_records(final,body)}
+    return {"url":final,"text":text[:24000],"links":rank_links(article_links(body,final,hosts)+eligible_links(body,final),hosts)[:80],"feeds":feeds[:2],"evidence":extract_records(final,body)}
 
 def search_payload(model,prompt):
     # Minimal documented Responses request. Exact host validation is enforced locally.
@@ -95,9 +96,7 @@ def discover(vendor,start,end,hosts,cfg,usage):
     if not key: raise ValueError("Missing search provider key")
     if cfg.get("search_preflight",{}).get("status")=="failed": return []
     payload=search_payload(os.getenv("SEARCH_MODEL") or cfg["search_model"],
-        f"Find official dated product launches and feature enhancements for {vendor} from {start} to {end}. "
-        f"Search only these official domains: {', '.join(sorted(hosts))}. Cite original release notes. "
-        "Prioritize commerce search, discovery, personalization and experimentation.")
+        search_prompt(vendor,start,end,hosts,cfg.get("fallback_search",False)))
     data=request_json("https://api.openai.com/v1/responses",payload,{"Authorization":"Bearer "+key},90,usage,"search")
     urls=[]
     for o in data.get("output",[]):
@@ -106,7 +105,7 @@ def discover(vendor,start,end,hosts,cfg,usage):
         for c in o.get("content",[]):
             for a in c.get("annotations",[]):
                 if a.get("type")=="url_citation": urls.append(a.get("url",""))
-    return [{"url":u,"label":"Search result"} for u in dict.fromkeys(urls) if trusted(u,hosts)][:5]
+    return rank_links([{"url":u,"label":"Search result"} for u in urls],hosts)[:8]
 
 def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=complete,fetch=retrieve,search=discover):
     sources=[(s["segment"],s["url"],"registry") for s in vendor["sources"]]
@@ -115,6 +114,8 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
     # Explicitly permit only independently configured hostnames; search hits are not trusted by default.
     health=[]; findings=[]; errors=[]; cache={}
     def get(url,kind):
+        url=clean_url(url)
+        if not url: return None
         if url in cache: return cache[url]
         try:
             page=fetch(collector,url,hosts)
@@ -132,6 +133,20 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         trace.append({"company":vendor["name"],"stage":"web_search","urls":[x["url"] for x in hits]})
     except Exception as exc:
         hits=[]; errors.append({"company":vendor["name"],**diagnostic(exc,"web_search"),**getattr(exc,"safe_detail",{})})
+    fallback_used=False
+    def fallback():
+        nonlocal fallback_used
+        if fallback_used or cfg.get("max_search_calls_per_vendor",2)<2 or cfg.get("search_preflight",{}).get("status")!="ok": return []
+        fallback_used=True
+        try:
+            more=search(vendor["name"],start,end,hosts,{**cfg,"fallback_search":True},usage)
+            trace.append({"company":vendor["name"],"stage":"fallback_search","urls":[x["url"] for x in more]})
+            return more
+        except Exception as exc:
+            errors.append({"company":vendor["name"],**diagnostic(exc,"fallback_search"),**getattr(exc,"safe_detail",{})})
+            return []
+    if not any(article_score(x["url"],x["label"])>0 for x in hits):
+        hits=rank_links(hits+fallback(),hosts)
     for seg in vendor["segments"]:
         pages=[]; links=list(hits)
         for segment,url,kind in sources:
@@ -143,7 +158,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             for feed in page["feeds"]:
                 fp=get(feed,"rss")
                 if fp: links.extend(fp["links"])
-        links=list({x["url"]:x for x in links if trusted(x["url"],hosts)}.values())[:100]
+        links=rank_links(links,hosts)[:100]
         try:
             if links:
                 plan=call(RESEARCH,{"vendor":vendor["name"],"start":str(start),"end":str(end),"links":links})
@@ -151,12 +166,22 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                 if not isinstance(ids,list): ids=[]
                 selected=list(dict.fromkeys(i for i in ids if type(i) is int and 0<=i<len(links)))[:cfg["max_pages_per_source"]]
                 # Search hits are independent fallback candidates even when planner chooses none.
-                chosen=[links[i] for i in selected]+hits[:2]
-                for entry in list({x["url"]:x for x in chosen}.values())[:6]:
+                chosen=rank_links(hits+[links[i] for i in selected]+links[:4],hosts)
+                for entry in chosen[:8]:
                     page=get(entry["url"],"followup")
                     if page and page["text"]: pages.append(page)
                 trace.append({"company":vendor["name"],"segment":seg,"stage":"planning","selected":[links[i]["url"] for i in selected]})
-            pages=list({x["url"]:x for x in pages}.values())[:8]
+            pages=list({x["url"]:x for x in pages}.values())[:12]
+            def has_dated(p):
+                return any(str(start)<=r["published_at"]<=str(end) for r in p.get("evidence",[]))
+            if not any(has_dated(p) for p in pages):
+                more=fallback()
+                for entry in rank_links(more+[x for p in pages for x in p.get("links",[])],hosts):
+                    if entry["url"] in cache or article_score(entry["url"],entry["label"])<=0: continue
+                    if len(cache)>=24: break
+                    page=get(entry["url"],"article_fallback")
+                    if page and page["text"]: pages.append(page)
+                    if any(has_dated(p) for p in pages): break
             if not pages: continue
             records=list({r["evidence_id"]:r for p in pages for r in p.get("evidence",[])
                           if str(start)<=r["published_at"]<=str(end)}.values())[:50]

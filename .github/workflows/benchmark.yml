@@ -1,0 +1,42 @@
+name: Historical research benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      company:
+        description: Optional benchmark company (blank runs all five)
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      SEARCH_PROVIDER: ${{ vars.SEARCH_PROVIDER }}
+      SEARCH_MODEL: ${{ vars.SEARCH_MODEL }}
+      COMPANY: ${{ inputs.company }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v
+      - name: Run historical discovery benchmark
+        run: |
+          args=()
+          if [ -n "$COMPANY" ]; then args+=(--company "$COMPANY"); fi
+          python -m intel.benchmark "${args[@]}"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: historical-benchmark
+          path: private_data/benchmarks/
+          retention-days: 30
