@@ -28,7 +28,7 @@ def rank_links(links,hosts):
         label=x.get("label","")
         row={"url":u,"label":label}
         if u not in unique or article_score(u,label)>article_score(u,unique[u]["label"]): unique[u]=row
-    return sorted(unique.values(),key=lambda x:article_score(x["url"],x["label"]),reverse=True)
+    return sorted(dedup_articles(unique.values()),key=lambda x:article_score(x["url"],x["label"]),reverse=True)
 class Anchors(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True);self.active=None;self.rows=[]
@@ -51,6 +51,28 @@ def search_prompt(vendor,start,end,hosts,fallback=False):
     sites=" OR ".join("site:"+h for h in sorted(hosts))
     objective=("Search alternative official technical docs, press release detail pages, and individual product blog posts; exclude changelog homepages and listing pages."
                if fallback else "Find individual dated release-note entries or launch articles, not homepages, category pages or generic changelog indexes.")
-    return (f"{vendor} {start} through {end}. {objective} Search queries restricted to ({sites}). "
+    from datetime import timedelta
+    date_query=f"after:{start-timedelta(days=1)} before:{end+timedelta(days=1)}" if hasattr(start,"year") else f"{start} through {end}"
+    return (f"{vendor} {start} through {end}. Use explicit search date operators {date_query}; verify publication date, not crawl date. {objective} Search queries restricted to ({sites}). "
             "Look for commerce search, product discovery, personalization, experimentation and API enhancements. "
             "Cite each original article URL separately with its publication date. If no individual article is found, say so. Do not invent URLs.")
+
+# Locale prefixes are used only as deduplication keys, never rewritten for fetching.
+LOCALE=re.compile(r"^/(?:de|fr|es|it|pt|ja|ko|zh|nl|en)(?:-[a-z]{2})?(?=/)",re.I)
+def article_key(url):
+    p=urlsplit(clean_url(url) or url)
+    return (p.hostname,LOCALE.sub("",p.path).rstrip("/"),p.query)
+def irrelevant(url):
+    p=urlsplit(url).path.lower().strip("/")
+    p=LOCALE.sub("","/"+p).strip("/")
+    parts=p.split("/")
+    return any(x in {"newsletter","subscribe","subscription","login","signup","contact","careers","privacy","terms","webinars"} or "newsletter" in x for x in parts) or (len(parts)==2 and parts[0]=="blog" and parts[1] in {"ai","ux","ecommerce","engineering","algolia","product"})
+def dedup_articles(rows):
+    out={}
+    for row in rows:
+        if irrelevant(row["url"]): continue
+        key=article_key(row["url"])
+        old=out.get(key)
+        if old is None or (LOCALE.match(urlsplit(old["url"]).path) and not LOCALE.match(urlsplit(row["url"]).path)):
+            out[key]=row
+    return list(out.values())

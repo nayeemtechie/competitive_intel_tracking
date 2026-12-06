@@ -2,6 +2,14 @@ name: Historical research benchmark
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: Benchmark mode
+        type: choice
+        default: direct
+        options:
+          - direct
+          - targeted
+          - blind
       company:
         description: Optional benchmark company (blank runs all five)
         required: false
@@ -22,6 +30,7 @@ jobs:
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
       SEARCH_PROVIDER: ${{ vars.SEARCH_PROVIDER }}
       SEARCH_MODEL: ${{ vars.SEARCH_MODEL }}
+      MODE: ${{ inputs.mode }}
       COMPANY: ${{ inputs.company }}
     steps:
       - uses: actions/checkout@v6
@@ -33,7 +42,7 @@ jobs:
         run: |
           args=()
           if [ -n "$COMPANY" ]; then args+=(--company "$COMPANY"); fi
-          python -m intel.benchmark "${args[@]}"
+          python -m intel.benchmark --mode "$MODE" "${args[@]}"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
