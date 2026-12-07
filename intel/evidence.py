@@ -66,7 +66,7 @@ def extract_records(url,html,start=None,end=None):
     records=[]
     def add(d,quote,kind,body):
         if not d or (start and d<start) or (end and d>end) or len(body)<40: return
-        body=body[:2400]
+        body=body[:3600]
         eid=hashlib.sha256((url+"\n"+d.isoformat()+"\n"+body).encode()).hexdigest()[:24]
         records.append({"evidence_id":eid,"source_url":url,"published_at":d.isoformat(),"date_quote":quote,"date_origin":kind,"text":body})
     # Date headings scope their own text until the next date heading. Avoid dates in prose or footer copyright.
@@ -85,11 +85,23 @@ def extract_records(url,html,start=None,end=None):
     for i,q,d in headings:
         if compact and compact[-1][2]==d and i-compact[-1][0]<=2: continue
         compact.append((i,q,d))
-    headings=compact
+    # Merge a short article header and its immediately following press dateline.
+    # Never merge ordinary same-day release headings on changelog listings.
+    headings=[]
+    for i,q,d in compact:
+        if headings:
+            prev=headings[-1]
+            header=lines[prev[0]:i]
+            if (d==prev[2] and i-prev[0]<=8 and
+                re.search(r"PRNewswire|Business Wire|GlobeNewswire",lines[i],re.I) and
+                any("download as pdf" in x.casefold() for x in header) and
+                len(" ".join(header))<500):
+                continue
+        headings.append((i,q,d))
     for n,(i,q,d) in enumerate(headings):
         stop=headings[n+1][0] if n+1<len(headings) else len(lines)
         begin=max(0,i-1) if len(headings)==1 else i
-        add(d,q,"visible_date_heading","\n".join(lines[begin:min(stop,i+16)]))
+        add(d,q,"visible_date_heading","\n".join(lines[begin:min(stop,i+24)]))
     # Metadata may describe a single article, not a dated multi-release listing.
     dates={parse_date(q) for q,_ in parser.dates if parse_date(q)}
     if not headings and len(dates)==1:
@@ -109,9 +121,12 @@ def validate_reference(item,records,start,end):
     if not isinstance(eid,str): return None,"missing_evidence_id"
     record=next((r for r in records if r["evidence_id"]==eid),None)
     if not record: return None,"unknown_evidence_id"
+    if headline_only(record): return None,"headline_only_evidence"
+    if not publication_valid(record): return None,"invalid_publication_provenance"
     for key in ("title","summary","architecture","owner_value","maturity"):
         if not isinstance(item.get(key),str) or not item[key].strip(): return None,"missing_"+key
     if item["maturity"].lower() not in MATURITY: return None,"invalid_maturity"
+    if not maturity_supported(item["maturity"],record["text"]): return None,"unsupported_maturity"
     d=date.fromisoformat(record["published_at"])
     if not start<=d<=end: return None,"date_outside_window"
     if "published_at" in item and item["published_at"]!=record["published_at"]: return None,"date_conflicts_with_evidence"
@@ -119,3 +134,26 @@ def validate_reference(item,records,start,end):
             "evidence_id":eid,"source_url":record["source_url"],"published_at":record["published_at"],
             "evidence_quote":record["text"][:500],"date_quote":record["date_quote"],"date_origin":record["date_origin"],
             "status":"draft","verification":"requires_human_review"},None
+
+
+def headline_only(record):
+    # Detect the observed short investor-relations header rather than imposing a
+    # blanket length requirement on legitimate concise technical release notes.
+    lines=record["text"].splitlines()
+    return len(lines)<=4 and any("download as pdf" in s.casefold() for s in lines) and len(record["text"])<500
+
+def publication_valid(record):
+    if record.get("date_origin") not in {"visible_date_heading","publication_metadata","json_ld_publication","time_publication"}: return False
+    try: expected=date.fromisoformat(record["published_at"])
+    except (KeyError,ValueError,TypeError): return False
+    quote=record.get("date_quote")
+    if not isinstance(quote,str) or parse_date(quote)!=expected: return False
+    return record["date_origin"]!="visible_date_heading" or norm(quote) in norm(record["text"])
+
+def maturity_supported(maturity,source):
+    # Conservative explicit signals; reviewer still establishes feature association.
+    patterns={"ga":r"\bgenerally available\b|\bgeneral availability\b|\bavailable (?:to .{1,80} )?(?:today|now)\b|\bnow available\b|\bavailable in the API\b",
+              "beta":r"\bbeta\b","preview":r"\bpreview\b","deprecated":r"\bdeprecat(?:ed|ion)\b",
+              "announced":r"\bannounc(?:ed|es|ement|ing)\b|\blaunch(?:ed|es|ing)?\b|\bintroduc(?:ed|es|ing)\b"}
+    pattern=patterns.get(maturity.lower())
+    return not pattern or bool(re.search(pattern,source,re.I))

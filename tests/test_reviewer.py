@@ -5,7 +5,7 @@ from tests_review_helper import mock_review
 import json
 
 # Reduced excerpt from actual run 47689790313; identical evidence ID in 47750470361.
-RECORD={"evidence_id":"e0f00155a4e92cfb6c79a4ad","date_quote":"March 21, 2025","date_origin":"visible_date_heading","text":"These presets, available to NeuralSearch customers today, let you configure NeuralSearch with a single click. Default\nBlend semantic and keyword search on every query, giving priority to exact keyword matches but with semantic matches mixed in.\nConservative\nOnly run semantic search on queries that wouldn’t get any results for keyword searches."}
+RECORD={"evidence_id":"e0f00155a4e92cfb6c79a4ad","published_at":"2025-03-21","date_quote":"March 21, 2025","date_origin":"visible_date_heading","text":"March 21, 2025\nThese presets, available to NeuralSearch customers today, let you configure NeuralSearch with a single click. Default\nBlend semantic and keyword search on every query, giving priority to exact keyword matches but with semantic matches mixed in.\nConservative\nOnly run semantic search on queries that wouldn’t get any results for keyword searches."}
 FINDING={"title":"NeuralSearch Presets","summary":"Ready-to-use configurations","architecture":"Blend semantic and keyword search on every query","owner_value":"Potential simpler configuration","maturity":"ga","published_at":"2025-03-21"}
 class ReviewerTests(unittest.TestCase):
     def verdict(self):
@@ -17,7 +17,7 @@ class ReviewerTests(unittest.TestCase):
         self.assertIn("quote_not_in_source:architecture",validate_review(v,FINDING,RECORD)[1])
     def test_missing_field_and_legacy_accept(self):
         v=self.verdict();v["claims"].pop()
-        self.assertIn("missing_review_field:published_at",validate_review(v,FINDING,RECORD)[1])
+        self.assertIn("missing_review_field:maturity",validate_review(v,FINDING,RECORD)[1])
         self.assertFalse(validate_review({"accept":True},FINDING,RECORD)[0])
     def test_rejection_private_and_usage(self):
         v=self.verdict();v["accept"]=False;v["claims"][2].update(status="unsupported",reason="unsupported_claim")
