@@ -41,7 +41,7 @@ def validate_review(verdict,finding,record):
         return False,["invalid_review_envelope"],[]
     if not 1<=len(verdict["claims"])<=40: return False,["invalid_claim_count"],[]
     for c in verdict["claims"]:
-        if not isinstance(c,dict) or set(c)!={"field","claim","status","quote","reason"} or any(not isinstance(c[k],str) for k in ("field","claim","status","reason")) or not isinstance(c["evidence_span_ids"],list) or any(not isinstance(x,str) for x in c["evidence_span_ids"]):
+        if not isinstance(c,dict) or set(c)!={"field","claim","status","evidence_span_ids","reason"} or any(not isinstance(c[k],str) for k in ("field","claim","status","reason")) or not isinstance(c["evidence_span_ids"],list) or any(not isinstance(x,str) for x in c["evidence_span_ids"]):
             issues.append("invalid_claim_schema");continue
         field,status,reason=c["field"],c["status"],c["reason"]
         if field not in FIELDS or status not in STATUSES or reason not in REASONS:
