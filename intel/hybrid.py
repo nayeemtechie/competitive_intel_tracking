@@ -18,6 +18,7 @@ from .research import (ROOT, ANALYZE, VERIFY, RESEARCH, decode, diagnostic,
 from .report import write_reports
 from .structured import analyze_structured
 from .reviewer import review_finding
+from .facts import research_facts
 from .discovery import clean_url, rank_links, article_links, article_score, search_prompt, article_key, irrelevant
 from .evidence import extract_records, validate_reference, ANALYZE_IDS
 
@@ -193,25 +194,13 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                           if str(start)<=r["published_at"]<=str(end)}.values())[:50]
             trace.append({"company":vendor["name"],"segment":seg,"stage":"evidence","records":records})
             if not records: continue
-            schema_log=[]
-            raw=analyze_structured({"company":vendor["name"],"segment":seg,"start":str(start),"end":str(end),"evidence":records},records,start,end,config,ask,schema_log)
-            for event in schema_log:
+            verified,events=research_facts(vendor["name"],seg,records,start,end,config,ask)
+            findings.extend(verified)
+            for event in events:
                 trace.append({"company":vendor["name"],"segment":seg,**event})
-                for reason in event["issues"]:
-                    rejected.append({"company":vendor["name"],"segment":seg,"reason":reason,"attempt":event["attempt"]})
-            if not isinstance(raw,list): raise ValueError("Expected findings array")
-            for item in raw[:10]:
-                checked,reason=validate_reference(item,records,start,end)
-                if not checked:
-                    rejected.append({"company":vendor["name"],"segment":seg,"reason":reason})
-                    continue
-                record=next(r for r in records if r["evidence_id"]==checked["evidence_id"])
-                accept,review=review_finding(vendor["name"],checked,record,config,ask)
-                trace.append({"company":vendor["name"],"segment":seg,**review})
-                if accept:
-                    findings.append({**checked,"company":vendor["name"],"segment":seg,"verification":"model_reviewed_requires_human_review"})
-                else: rejected.append({"company":vendor["name"],"reason":"model evidence review rejected",**review})
-            trace.append({"company":vendor["name"],"segment":seg,"stage":"analysis","pages":[p["url"] for p in pages],"proposed":len(raw)})
+                if event["issues"]:
+                    rejected.append({"company":vendor["name"],"segment":seg,**event})
+            trace.append({"company":vendor["name"],"segment":seg,"stage":"analysis","pages":[p["url"] for p in pages],"proposed":sum(e.get("proposed",0) for e in events),"accepted":len(verified)})
         except Exception as exc:
             errors.append({"company":vendor["name"],"segment":seg,**diagnostic(exc,"analysis"),**getattr(exc,"safe_detail",{})})
     return findings,health,errors

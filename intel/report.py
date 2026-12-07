@@ -16,6 +16,8 @@ def write_reports(report,out):
             if x["segment"]!=seg: continue
             label=x["company"]+" — "+x["title"]
             fields=[("Date",x["published_at"]),("Maturity",x["maturity"]),("What changed",x["summary"]),("Architect perspective",x["architecture"]),("Owner perspective",x["owner_value"]),("Source",x["source_url"])]
+            if x.get("pipeline")=="evidence_first":
+                fields.extend([("Documentation depth",x["documentation_depth"]),("Verified facts"," | ".join(c["claim_id"]+": "+c["text"] for c in x["verified_claims"] if c["kind"]!="potential_value")),("Qualified interpretations"," | ".join(c["claim_id"]+": "+c["text"] for c in x["verified_claims"] if c["kind"]=="potential_value") or "None"),("Evidence references"," | ".join(c["claim_id"]+": "+", ".join(c["span_ids"]) for c in x["verified_claims"]))])
             lines.extend(["### "+label]+[k+": "+v for k,v in fields]+[""])
             body.append("<article><h3>"+escape(label)+"</h3>"+"".join("<p><strong>"+escape(k)+":</strong> "+escape(v)+"</p>" for k,v in fields)+"</article>")
     lines.extend(["## Source coverage",""]); body.append("<h2>Source coverage</h2><ul>")

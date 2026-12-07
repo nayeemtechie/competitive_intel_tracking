@@ -12,9 +12,10 @@ from .discovery import clean_url,article_key
 from .report import write_reports
 from .structured import analyze_structured
 from .reviewer import review_finding
+from .facts import research_facts
 
 def expected_match(case,f):
-    return article_key(f["source_url"])==article_key(case["url"]) and f["published_at"]==case["date"] and all(k.casefold() in (f["title"]+" "+f["summary"]+" "+f["evidence_quote"]).casefold() for k in case["keywords"])
+    return article_key(f["source_url"])==article_key(case["url"]) and f["published_at"]==case["date"] and all(k.casefold() in (f["title"]+" "+f["summary"]).casefold() for k in case["keywords"])
 
 def direct(case,vendor,start,end,collector,config,cfg,fetch=retrieve,ask=complete):
     hosts={urlsplit(s["url"]).hostname for s in vendor["sources"]}
@@ -33,34 +34,15 @@ def direct(case,vendor,start,end,collector,config,cfg,fetch=retrieve,ask=complet
         if not records:
             stages[stage]="miss";return row
         stages[stage]="passed";stage="analysis"
-        row["schema_diagnostics"]=[]
-        raw=analyze_structured({"company":case["company"],"segment":vendor["segments"][0],"start":str(start),"end":str(end),"evidence":records},records,start,end,config,ask,row["schema_diagnostics"])
-        for event in row["schema_diagnostics"]:
-            row["rejected"].extend(event["issues"])
-        if not raw and any(event["issues"] for event in row["schema_diagnostics"]):
-            stages["analysis"]="passed"
-            stages["reference_validation"]="miss"
-            stages["expected_match"]="miss"
-            return row
-        if not isinstance(raw,list): raise ValueError("Expected findings array")
-        stages[stage]="passed" if raw else "miss"
-        for item in raw[:5]:
-            stage="reference_validation"
-            checked,reason=validate_reference(item,records,start,end)
-            if not checked:
-                row["rejected"].append(reason)
-                if stages[stage]!="passed": stages[stage]="miss"
-                continue
-            stages[stage]="passed";stage="evidence_review"
-            record=next(r for r in records if r["evidence_id"]==checked["evidence_id"])
-            accept,review=review_finding(case["company"],checked,record,config,ask)
-            row.setdefault("review_diagnostics",[]).append(review)
-            if accept:
-                stages[stage]="passed"
-                row["findings"].append({**checked,"company":case["company"],"segment":vendor["segments"][0],"verification":"model_reviewed_requires_human_review"})
-            else:
-                if stages[stage]!="passed": stages[stage]="miss"
-                row["rejected"].extend(review["issues"])
+        findings,events=research_facts(case["company"],vendor["segments"][0],records,start,end,config,ask)
+        row["fact_diagnostics"]=events
+        extraction=[e for e in events if e["stage"]=="fact_extraction"]
+        reviews=[e for e in events if e["stage"]=="fact_review"]
+        stages["analysis"]="passed" if any(e["proposed"] for e in extraction) else "miss"
+        stages["reference_validation"]="passed" if any(e["valid_items"] for e in extraction) else "miss"
+        stages["evidence_review"]="passed" if findings else ("miss" if reviews else "not_run")
+        row["findings"]=findings
+        row["rejected"]=[issue for e in events for issue in e["issues"]]
         stage="expected_match"
         row["accepted"]=any(expected_match(case,f) for f in row["findings"])
         stages[stage]="passed" if row["accepted"] else "miss"
