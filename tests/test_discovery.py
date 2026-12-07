@@ -39,7 +39,7 @@ class DiscoveryTests(unittest.TestCase):
             data=json.loads(prompt)
             if "links" in data: return '{"followups":[]}'
             if "evidence" in data:
-                return json.dumps([{"evidence_id":data["evidence"][0]["evidence_id"],"title":"NeuralSearch Presets","summary":"Configurable blending","architecture":"Keyword and semantic search","owner_value":"Simpler configuration","maturity":"enhancement"}])
+                return json.dumps([{"evidence_id":data["evidence"][0]["evidence_id"],"title":"NeuralSearch Presets","summary":"Configurable blending","architecture":"Keyword and semantic search","owner_value":"Simpler configuration","maturity":"announced"}])
             return mock_review(data)
         trace=[]
         f,h,e=run_vendor(vendor,d-timedelta(days=6),d,None,{},cfg,[],trace,[],ask,fetch,search)
