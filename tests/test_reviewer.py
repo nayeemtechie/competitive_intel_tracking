@@ -13,8 +13,8 @@ class ReviewerTests(unittest.TestCase):
     def test_valid_contract(self):
         self.assertTrue(validate_review(self.verdict(),FINDING,RECORD)[0])
     def test_fabricated_quote(self):
-        v=self.verdict();v["claims"][2]["quote"]="Invented architecture"
-        self.assertIn("quote_not_in_source:architecture",validate_review(v,FINDING,RECORD)[1])
+        v=self.verdict();v["claims"][2]["evidence_span_ids"]=["invented"]
+        self.assertIn("unknown_evidence_span:architecture",validate_review(v,FINDING,RECORD)[1])
     def test_missing_field_and_legacy_accept(self):
         v=self.verdict();v["claims"].pop()
         self.assertIn("missing_review_field:maturity",validate_review(v,FINDING,RECORD)[1])
