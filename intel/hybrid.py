@@ -17,6 +17,7 @@ from .research import (ROOT, ANALYZE, VERIFY, RESEARCH, decode, diagnostic,
                        eligible_links, validate_item, select_vendors)
 from .report import write_reports
 from .structured import analyze_structured
+from .reviewer import review_finding
 from .discovery import clean_url, rank_links, article_links, article_score, search_prompt, article_key, irrelevant
 from .evidence import extract_records, validate_reference, ANALYZE_IDS
 
@@ -205,11 +206,11 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                     rejected.append({"company":vendor["name"],"segment":seg,"reason":reason})
                     continue
                 record=next(r for r in records if r["evidence_id"]==checked["evidence_id"])
-                verdict=call(VERIFY,{"company":vendor["name"],"finding":checked,"source_text":record["text"],
-                                     "publication_date_evidence":record["date_quote"],"date_origin":record["date_origin"]})
-                if isinstance(verdict,dict) and verdict.get("accept") is True:
+                accept,review=review_finding(vendor["name"],checked,record,config,ask)
+                trace.append({"company":vendor["name"],"segment":seg,**review})
+                if accept:
                     findings.append({**checked,"company":vendor["name"],"segment":seg,"verification":"model_reviewed_requires_human_review"})
-                else: rejected.append({"company":vendor["name"],"title":checked["title"],"reason":"model evidence review rejected"})
+                else: rejected.append({"company":vendor["name"],"reason":"model evidence review rejected",**review})
             trace.append({"company":vendor["name"],"segment":seg,"stage":"analysis","pages":[p["url"] for p in pages],"proposed":len(raw)})
         except Exception as exc:
             errors.append({"company":vendor["name"],"segment":seg,**diagnostic(exc,"analysis"),**getattr(exc,"safe_detail",{})})

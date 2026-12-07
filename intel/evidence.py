@@ -33,9 +33,9 @@ class Metadata(HTMLParser):
         super().__init__(convert_charrefs=True); self.dates=[]; self.ld=False; self.buf=[]
     def handle_starttag(self,tag,attrs):
         a=dict(attrs)
-        if tag=="meta" and (a.get("property") or a.get("name") or a.get("itemprop") or "").lower() in ("article:published_time","datepublished","pubdate","publication_date","publishdate"):
+        if tag=="meta" and (a.get("property") or a.get("name") or a.get("itemprop") or "").lower() in ("article:published_time","datepublished","pubdate","publication_date","publishdate","dc.date.issued","dcterms.issued","og:published_time","date_published"):
             if a.get("content"): self.dates.append((a["content"],"publication_metadata"))
-        if tag=="time" and a.get("itemprop")=="datePublished" and a.get("datetime"):
+        if tag=="time" and (a.get("itemprop")=="datePublished" or a.get("pubdate") is not None) and a.get("datetime"):
             self.dates.append((a["datetime"],"time_publication"))
         if tag=="script" and a.get("type")=="application/ld+json":
             self.ld=True; self.buf=[]
@@ -75,11 +75,11 @@ def extract_records(url,html,start=None,end=None):
         prefix=re.match(r"^(?:published(?: on)?|release date|publication date)\s*:\s*",line,re.I)
         candidate=line[prefix.end():] if prefix else line
         m=DATE_RE.match(candidate)
-        if m and len(line)<=180 and (m.end()==len(candidate) or candidate[m.end():].lstrip().startswith((":","—","–","-"))):
+        if m and len(line)<=180 and (m.end()==len(candidate) or candidate[m.end():].lstrip().startswith((":","—","–","-")) or re.fullmatch(r"\s*\d{1,2}:\d{2}(?:\s*[AP]M)?(?:\s+[A-Z]{2,5})?\s*",candidate[m.end():],re.I)):
             headings.append((i,m.group(),parse_date(m.group())))
-        elif len(line)<=240 and re.match(r"^[A-Z][A-Z ,.-]{2,60},\s*",line):
+        elif len(line)<=500 and re.match(r"^[A-Z][A-Z ,.-]{2,60},?\s*(?:[–—-]\s*)?",line):
             m=DATE_RE.search(line)
-            if m and re.search(r"PRNewswire|Business Wire|GlobeNewswire",line,re.I):
+            if m and (re.search(r"PRNewswire|Business Wire|GlobeNewswire",line,re.I) or re.match(r"^[A-Z][A-Z ,.-]{2,60},?\s*(?:[–—-]\s*)?"+DATE_RE.pattern+r"\s*(?:[–—-]|\()",line)):
                 headings.append((i,m.group(),parse_date(m.group())))
     compact=[]
     for i,q,d in headings:
