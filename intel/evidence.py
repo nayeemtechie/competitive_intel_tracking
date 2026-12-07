@@ -150,10 +150,21 @@ def publication_valid(record):
     if not isinstance(quote,str) or parse_date(quote)!=expected: return False
     return record["date_origin"]!="visible_date_heading" or norm(quote) in norm(record["text"])
 
+# Candidate signals, not a substitute for feature-specific semantic review.
+MATURITY_PATTERNS={
+    "ga":r"\bgenerally available\b|\bgeneral availability\b|\bavailable (?:to .{1,80} )?(?:today|now)\b|\bnow available\b|\bavailable in the API\b",
+    "beta":r"\bbeta\b","preview":r"\bpreview\b","deprecated":r"\bdeprecat(?:ed|ion)\b",
+    "announced":r"\bannounc(?:ed|es|ement|ing)\b|\blaunch(?:ed|es|ing)?\b|\bintroduc(?:e|ed|es|ing|tion)\b|\bunveil(?:ed|s|ing)?\b|\bmeet\s+(?:our|the|[A-Z][A-Za-z0-9]+)\b",
+    "enhancement":r"\benhanc(?:e|ed|es|ement|ements|ing)\b|\bimprov(?:e|ed|es|ement|ements|ing)\b|\badded\b|\bbug fix\b|\bfixed\b|\bnew (?:parameter|API|feature|support|capability)\b|\bexpands? support\b|\bsupports?\b"
+}
+def maturity_options(source):
+    options={"unknown"}
+    for name,pattern in MATURITY_PATTERNS.items():
+        if re.search(pattern,source,re.I):
+            options.add(name)
+    # A versioned SDK note is an enhancement when it documents an actual change,
+    # not merely a version number. Never infer GA from the version alone.
+    return sorted(options)
+
 def maturity_supported(maturity,source):
-    # Conservative explicit signals; reviewer still establishes feature association.
-    patterns={"ga":r"\bgenerally available\b|\bgeneral availability\b|\bavailable (?:to .{1,80} )?(?:today|now)\b|\bnow available\b|\bavailable in the API\b",
-              "beta":r"\bbeta\b","preview":r"\bpreview\b","deprecated":r"\bdeprecat(?:ed|ion)\b",
-              "announced":r"\bannounc(?:ed|es|ement|ing)\b|\blaunch(?:ed|es|ing)?\b|\bintroduc(?:ed|es|ing)\b"}
-    pattern=patterns.get(maturity.lower())
-    return not pattern or bool(re.search(pattern,source,re.I))
+    return maturity.lower() in maturity_options(source)

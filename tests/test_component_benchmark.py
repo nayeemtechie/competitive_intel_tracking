@@ -22,7 +22,7 @@ class ComponentTests(unittest.TestCase):
                 def ask(system,prompt,config):
                     data=json.loads(prompt)
                     if "evidence" in data:
-                        return json.dumps([{"evidence_id":data["evidence"][0]["evidence_id"],"title":c["feature"],"summary":" ".join(c["keywords"]),"architecture":"Documented feature","owner_value":"Expected customer value","maturity":"enhancement"}])
+                        return json.dumps([{"evidence_id":data["evidence"][0]["evidence_id"],"title":c["feature"],"summary":" ".join(c["keywords"]),"architecture":"Documented feature","owner_value":"Expected customer value","maturity":{"Algolia":"announced","Coveo":"announced","Bloomreach":"enhancement","Constructor":"unknown","Adobe Target":"enhancement"}[c["company"]]}])
                     return mock_review(data)
                 row=direct(c,vendor,start,end,None,{},{"alternatives":{}},fetch,ask)
                 self.assertTrue(row["accepted"],row)

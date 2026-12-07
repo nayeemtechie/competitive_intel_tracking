@@ -8,7 +8,7 @@ from intel.llm import complete
 class StructuredTests(unittest.TestCase):
     def setUp(self):
         self.d=date(2025,3,21)
-        self.records=[{"evidence_id":"actual","source_url":"https://example.com/release","published_at":str(self.d),"text":"NeuralSearch Presets release","date_quote":str(self.d),"date_origin":"publication_metadata"}]
+        self.records=[{"evidence_id":"actual","source_url":"https://example.com/release","published_at":str(self.d),"text":"NeuralSearch Presets enhancement release","date_quote":str(self.d),"date_origin":"publication_metadata"}]
         self.item={"evidence_id":"actual","title":"NeuralSearch Presets","summary":"New presets","architecture":"Implementation details are not documented in the supplied evidence.","owner_value":"Simpler configuration","maturity":"enhancement"}
     def analyze(self,outputs):
         logs=[]; calls=[]
