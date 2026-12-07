@@ -1,3 +1,4 @@
+from tests_review_helper import mock_review
 import unittest,json
 from datetime import date,timedelta
 from intel.benchmark import direct
@@ -22,7 +23,7 @@ class ComponentTests(unittest.TestCase):
                     data=json.loads(prompt)
                     if "evidence" in data:
                         return json.dumps([{"evidence_id":data["evidence"][0]["evidence_id"],"title":c["feature"],"summary":" ".join(c["keywords"]),"architecture":"Documented feature","owner_value":"Expected customer value","maturity":"enhancement"}])
-                    return '{"accept":true}'
+                    return mock_review(data)
                 row=direct(c,vendor,start,end,None,{},{"alternatives":{}},fetch,ask)
                 self.assertTrue(row["accepted"],row)
                 self.assertEqual(row["stages"]["evidence_review"],"passed")

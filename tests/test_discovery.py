@@ -1,4 +1,5 @@
 import json
+from tests_review_helper import mock_review
 import unittest
 from datetime import date,timedelta
 from intel.discovery import clean_url,rank_links,article_links,search_prompt
@@ -39,7 +40,7 @@ class DiscoveryTests(unittest.TestCase):
             if "links" in data: return '{"followups":[]}'
             if "evidence" in data:
                 return json.dumps([{"evidence_id":data["evidence"][0]["evidence_id"],"title":"NeuralSearch Presets","summary":"Configurable blending","architecture":"Keyword and semantic search","owner_value":"Simpler configuration","maturity":"enhancement"}])
-            return '{"accept":true}'
+            return mock_review(data)
         trace=[]
         f,h,e=run_vendor(vendor,d-timedelta(days=6),d,None,{},cfg,[],trace,[],ask,fetch,search)
         self.assertEqual(len(f),1); self.assertEqual(f[0]["source_url"],c["url"])

@@ -11,6 +11,7 @@ from monitor.collector import Collector
 from .discovery import clean_url,article_key
 from .report import write_reports
 from .structured import analyze_structured
+from .reviewer import review_finding
 
 def expected_match(case,f):
     return article_key(f["source_url"])==article_key(case["url"]) and f["published_at"]==case["date"] and all(k.casefold() in (f["title"]+" "+f["summary"]+" "+f["evidence_quote"]).casefold() for k in case["keywords"])
@@ -52,13 +53,14 @@ def direct(case,vendor,start,end,collector,config,cfg,fetch=retrieve,ask=complet
                 continue
             stages[stage]="passed";stage="evidence_review"
             record=next(r for r in records if r["evidence_id"]==checked["evidence_id"])
-            verdict=decode(ask(VERIFY,json.dumps({"company":case["company"],"finding":checked,"source_text":record["text"],"publication_date_evidence":record["date_quote"],"date_origin":record["date_origin"]}),config))
-            if isinstance(verdict,dict) and verdict.get("accept") is True:
+            accept,review=review_finding(case["company"],checked,record,config,ask)
+            row.setdefault("review_diagnostics",[]).append(review)
+            if accept:
                 stages[stage]="passed"
                 row["findings"].append({**checked,"company":case["company"],"segment":vendor["segments"][0],"verification":"model_reviewed_requires_human_review"})
             else:
                 if stages[stage]!="passed": stages[stage]="miss"
-                row["rejected"].append("model evidence review rejected")
+                row["rejected"].extend(review["issues"])
         stage="expected_match"
         row["accepted"]=any(expected_match(case,f) for f in row["findings"])
         stages[stage]="passed" if row["accepted"] else "miss"
