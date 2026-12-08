@@ -32,8 +32,7 @@ def execute(records,outputs,rejected_kinds=()):
         data=json.loads(prompt);calls.append((cfg["usage_kind"],data))
         if "claims" in data:
             return json.dumps({"decisions":[{"claim_id":x["claim_id"],"accepted":x["kind"] not in rejected_kinds,"reason":"unsupported" if x["kind"] in rejected_kinds else "supported"} for x in data["claims"]]})
-        groups=outputs.pop(0)
-        return json.dumps({"results":[{"evidence_id":eid,"status":"findings_extracted","reason_code":"none","reason":"","span_ids":[],"findings":[g for g in groups if g["evidence_id"]==eid]} for eid in dict.fromkeys(g["evidence_id"] for g in groups)]})
+        return json.dumps({"findings":outputs.pop(0)})
     f,e=research_facts("Shopify Engineering",ENGINEERING_SEGMENTS[1],records,date(2026,12,1),date(2026,12,7),{},ask)
     return f,e,calls
 class IntelligenceQualityTests(unittest.TestCase):
@@ -62,13 +61,13 @@ class IntelligenceQualityTests(unittest.TestCase):
         wp=raw(w,"product","WebMCP","WebMCP")
         wc=raw(w,"change","Shopify shipped WebMCP tools to every Liquid storefront","WebMCP")
         # Intentionally propose a foreign (already valid) record in repair.
-        f,e,calls=execute([b,w],[[group(b,p,q,change),group(w,wp,wc)],[group(w,wp,wc)]])
+        f,e,calls=execute([b,w],[[group(b,p,q,change)],[group(w,wp,wc)],[group(w,wp,wc)]])
         repair=next(d for k,d in calls if k=="fact_extraction_repair")
         self.assertEqual([x["evidence_id"] for x in repair["evidence"]],[b["evidence_id"]])
         self.assertEqual(len(repair["repair_groups"]),1)
         self.assertEqual(len(f),1,e)
         self.assertEqual(f[0]["title"],"WebMCP")
-        self.assertIn("unknown_outcome_evidence_id",next(x for x in e if x.get("attempt")==2)["issues"])
+        self.assertIn("group_evidence_id_unknown",next(x for x in e if x.get("attempt")==2)["issues"])
         self.assertEqual(claim_metrics(e)["repair_evidence_records_sent"],1)
     def test_consolidation_preserves_verified_complementary_claims(self):
         r=record("catalog","option-standardization","Shopify Catalog\n"+A["text"]+"\n"+B["text"]+"\n"+ARCH["text"]+"\n"+C["text"]+"\n"+D["text"])

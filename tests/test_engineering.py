@@ -33,7 +33,7 @@ class EngineeringTests(unittest.TestCase):
             if "claims" in d:
                 return json.dumps({"decisions":[{"claim_id":c["claim_id"],"accepted":True,"reason":"supported"} for c in d["claims"]]})
             self.assertIn("engineering organizations",system)
-            return json.dumps({"results":[{"evidence_id":"eng","status":"findings_extracted","reason_code":"none","reason":"","span_ids":[],"findings":[{"evidence_id":"eng","claims":[{"kind":"product","text":"Commerce search ranking","span_ids":[spans[1]["id"]]},{"kind":"change","text":"Tested a machine learning reranking model for commerce search ranking.","span_ids":[spans[2]["id"]]}]}]}]})
+            return json.dumps({"findings":[{"evidence_id":"eng","claims":[{"kind":"product","text":"Commerce search ranking","span_ids":[spans[1]["id"]]},{"kind":"change","text":"Tested a machine learning reranking model for commerce search ranking.","span_ids":[spans[2]["id"]]}]}]})
         f,e=research_facts("Shopify Engineering",ENGINEERING_SEGMENTS[1],[r],date(2026,12,1),date(2026,12,1),{},ask)
         self.assertEqual(len(f),1,e)
         self.assertEqual(f[0]["intelligence_type"],"engineering")
