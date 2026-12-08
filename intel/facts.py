@@ -8,6 +8,7 @@ from .spans import evidence_spans
 from .research import decode
 from .llm import complete
 from .engineering import ENGINEERING_SEGMENTS, ENGINEERING_EXTRACTION, technology_topics, engineering_relevant
+from .articles import engineering_record_valid
 
 KINDS=("product","change","architecture","capability","availability","potential_value")
 def obj(props):
@@ -134,7 +135,7 @@ def research_facts(company,segment,records,start,end,config,ask=complete):
     diagnostics=[]; findings=[]
     records={r["evidence_id"]:r for r in records if publication_valid(r) and not headline_only(r) and str(start)<=r["published_at"]<=str(end)}
     engineering=segment in ENGINEERING_SEGMENTS
-    rows=[r for r in records.values() if not engineering or engineering_relevant(r["text"])]
+    rows=[r for r in records.values() if not engineering or (engineering_record_valid(r) and engineering_relevant(r["text"]))]
     for offset in range(0,len(rows),12):
         batch=rows[offset:offset+12]
         maps={r["evidence_id"]:{s["id"]:s for s in evidence_spans(r)} for r in batch}

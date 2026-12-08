@@ -26,7 +26,7 @@ class EngineeringTests(unittest.TestCase):
         self.assertFalse(engineering_relevant("Employee volunteering and corporate culture"))
         self.assertFalse(engineering_relevant("Migrating an internal API gateway"))
     def test_evidence_first_engineering(self):
-        r={"evidence_id":"eng","source_url":"https://shopify.engineering/search-ranking","published_at":"2026-12-01","date_quote":"December 1, 2026","date_origin":"visible_date_heading","text":"December 1, 2026\nCommerce search ranking\nWe tested a machine learning reranking model for commerce search ranking."}
+        r={"evidence_id":"eng","source_url":"https://shopify.engineering/search-ranking","published_at":"2026-12-01","date_quote":"December 1, 2026","date_origin":"visible_date_heading","article_verified":True,"article_body_chars":300,"text":"December 1, 2026\nCommerce search ranking\nWe tested a machine learning reranking model for commerce search ranking."}
         spans=evidence_spans(r)
         def ask(system,prompt,config):
             d=json.loads(prompt)
