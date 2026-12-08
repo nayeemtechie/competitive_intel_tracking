@@ -328,15 +328,16 @@ def main():
         unique.setdefault(key,f)
     findings=list(unique.values())
     evidence_coverage=[x for x in trace if x.get("stage")=="evidence_coverage"]
-    state="partial" if errors or any(x["status"] in ("partial","evidence_unavailable") for x in evidence_coverage) else "complete"
+    extraction_coverage=[x for x in trace if x.get("stage")=="extraction_coverage"]
+    state="partial" if errors or any(x["status"] in ("partial","evidence_unavailable") for x in evidence_coverage) or any(x["unresolved_records"] for x in extraction_coverage) else "complete"
     if not any(h["status"]=="accessible" for h in health): state="failed"
     report={"week_start":str(start),"week_end":str(args.end),"status":"draft","execution_status":state,
             "provider":config["provider"],"model":config["model"],"companies_attempted":[v["name"] for v in vendors],
-            "coverage":health,"evidence_coverage":evidence_coverage,"findings":findings,"claim_metrics":claim_metrics(trace),"errors":errors,"search_preflight":cfg["search_preflight"],
+            "coverage":health,"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"findings":findings,"claim_metrics":claim_metrics(trace),"errors":errors,"search_preflight":cfg["search_preflight"],
             "notice":"Model-reviewed drafts; verify original sources before publishing. No findings does not establish no releases."}
     out=ROOT/"private_data"; out.mkdir(exist_ok=True)
     for name,obj in {"weekly-digest":report,"source-health":health,"research-trace":trace,"rejected-findings":rejected,
-                     "llm-usage":usage,"search-preflight":cfg["search_preflight"],"execution-summary":{"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"evidence_coverage":evidence_coverage,"claim_metrics":claim_metrics(trace)}}.items():
+                     "llm-usage":usage,"search-preflight":cfg["search_preflight"],"execution-summary":{"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"claim_metrics":claim_metrics(trace)}}.items():
         (out/(name+".json")).write_text(json.dumps(obj,indent=2)+"\n")
     write_reports(report,out)
     if state=="partial": print("::warning::Partial research coverage; inspect source-health and digest artifacts.")
