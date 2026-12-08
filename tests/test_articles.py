@@ -52,7 +52,7 @@ class ArticleTests(unittest.TestCase):
             if u.endswith(".atom"): return {"url":u,"text":"","ingestion":"xml_feed","links":[{"url":URL,"label":"Commerce search ranking","published_at":"2026-12-04"}],"feeds":[]}
             return {"url":u,"text":"article","ingestion":"html","links":[],"feeds":[],"evidence":records}
         def search(*args): self.fail("Web search should not be called")
-        def ask(*args): return '{"findings":[]}'
+        def ask(*args): return '{"results":[]}'
         f,h,e=run_vendor(vendor,date(2026,12,1),date(2026,12,7),None,{},{"alternatives":{}},[],trace,[],ask,fetch,search)
         self.assertEqual(seen,["https://shopify.engineering/blog.atom",URL])
         self.assertFalse(e);self.assertTrue(any(x["stage"]=="web_search_skipped" for x in trace))

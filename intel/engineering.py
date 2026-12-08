@@ -22,7 +22,7 @@ def engineering_relevant(text):
     # infrastructure words alone must not qualify unrelated engineering posts.
     tags=set(technology_topics(text))
     core=tags-{"Commerce Architecture","Experimentation & Evaluation"}
-    commerce=bool(re.search(r"\b(?:ecommerce|e-commerce|commerce|retail|grocery|marketplace|merchants?|shopping|shoppers?|customers?|catalog(?:ue)?|product discovery|recommendations?|personalization|ranking|search relevance|storefronts?|checkout|delivery estimates?|delivery dates?)\b",text,re.I))
+    commerce=bool(re.search(r"\b(?:ecommerce|e-commerce|commerce|retail|grocery|marketplace|merchants?|shopping|shoppers?|customers?|catalog(?:ue)?|product discovery|recommendations?|personalization|ranking|search relevance|product search|retail search|commerce search|shopify search|storefronts?|checkout|delivery estimates?|delivery dates?)\b",text,re.I))
     ai=bool(tags&{"Generative & Agentic AI","ML Systems & Infrastructure"})
     agent_tools=bool(re.search(r"\b(?:webmcp|model context protocol|agentic commerce|ai shopping agents?)\b",text,re.I) or re.search(r"\bMCP\b",text) and re.search(r"\b(?:agents?|tools?|protocol|llms?|storefronts?|checkout)\b",text,re.I))
     return bool(agent_tools or core and (commerce or ai) or commerce and "Experimentation & Evaluation" in tags)
