@@ -22,6 +22,7 @@ from .facts import research_facts,claim_metrics
 from .engineering import ENGINEERING_SEGMENTS, source_policy, medium_scope, engineering_relevant
 from .discovery import clean_url, rank_links, article_links, article_score, search_prompt, article_key, irrelevant
 from .evidence import extract_records, validate_reference, ANALYZE_IDS
+from .articles import article_records, feed_date, prioritize_feed, engineering_record_valid, listing_url
 
 class FeedLinks(HTMLParser):
     def __init__(self):
@@ -42,16 +43,20 @@ def parse_feed(xml,base,hosts):
     root=ET.fromstring(xml)
     rows=[]
     for item in root.findall(".//item")+root.findall(".//{*}entry"):
-        link=item.find("link")
-        if link is None: link=item.find("{*}link")
+        links=list(item.findall("link"))+list(item.findall("{*}link"))
+        link=next((x for x in links if x.get("rel","alternate")=="alternate" and (x.get("href") or x.text)),None)
         if link is None: continue
         url=urljoin(base,link.get("href") or link.text or "")
         if not trusted(url,hosts): continue
         title=item.findtext("title") or item.findtext("{*}title") or ""
-        rows.append({"url":url,"label":title[:180]})
-    return rows[:20]
+        raw=item.findtext("pubDate") or item.findtext("{*}published") or ""
+        row={"url":url,"label":title[:180]}
+        d=feed_date(raw)
+        if d: row.update({"published_at":d,"feed_date_quote":raw[:120],"feed_date_origin":"rss_pubDate" if item.find("pubDate") is not None else "atom_published","feed_url":base})
+        rows.append(row)
+    return rows[:100]
 
-def retrieve(collector,url,hosts,publications=None):
+def retrieve(collector,url,hosts,publications=None,engineering=False):
     policy=lambda u: trusted(u,hosts) and medium_scope(u,publications)
     if not policy(url): raise PermissionError("Unapproved source publication")
     if not trusted(url,hosts): raise PermissionError("Unapproved source host")
@@ -72,7 +77,8 @@ def retrieve(collector,url,hosts,publications=None):
     if len(text)<80: raise ValueError("Insufficient extracted content")
     parser=FeedLinks(); parser.feed(body)
     feeds=[urljoin(final,x) for x in parser.urls if policy(urljoin(final,x))]
-    return {"url":final,"text":text[:24000],"links":[x for x in rank_links(article_links(body,final,hosts)+eligible_links(body,final),hosts) if policy(x["url"])][:80],"feeds":feeds[:2],"evidence":extract_records(final,body),"ingestion":"html"}
+    records,article_diag=article_records(final,body) if engineering else (extract_records(final,body),{})
+    return {"url":final,"text":text[:24000],"links":[x for x in rank_links(article_links(body,final,hosts)+eligible_links(body,final),hosts) if policy(x["url"])][:80],"feeds":feeds[:2],"evidence":records,"ingestion":"html","article_diagnostics":article_diag}
 
 def search_payload(model,prompt):
     # Minimal documented Responses request. Exact host validation is enforced locally.
@@ -134,12 +140,12 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         key=article_key(url)
         if kind in ("followup","article_fallback") and key in article_cache: return article_cache[key]
         try:
-            page=fetch(collector,url,hosts,publications=publications) if fetch is retrieve else fetch(collector,url,hosts)
+            page=fetch(collector,url,hosts,publications=publications,engineering=engineering) if fetch is retrieve else fetch(collector,url,hosts)
             if not trusted(page["url"],hosts) or not medium_scope(page["url"],publications): raise PermissionError("Unapproved final source")
             if kind=="explicit_feed" and page.get("ingestion")!="xml_feed": raise ValueError("Configured feed did not return XML")
             cache[url]=page
             if kind in ("followup","article_fallback"): article_cache[key]=page
-            health.append({"company":vendor["name"],"url":url,"kind":kind,"status":"accessible","ingestion":page.get("ingestion","unknown"),"text_chars":len(page["text"]),"extracted_dates":sorted({r["published_at"] for r in page.get("evidence",[])}),"in_window_dates":sorted({r["published_at"] for r in page.get("evidence",[]) if str(start)<=r["published_at"]<=str(end)}),"date_origins":sorted({r["date_origin"] for r in page.get("evidence",[])})})
+            health.append({"company":vendor["name"],"url":url,"kind":kind,"status":"accessible","ingestion":page.get("ingestion","unknown"),"text_chars":len(page["text"]),"extracted_dates":sorted({r["published_at"] for r in page.get("evidence",[])}),"in_window_dates":sorted({r["published_at"] for r in page.get("evidence",[]) if str(start)<=r["published_at"]<=str(end)}),"date_origins":sorted({r["date_origin"] for r in page.get("evidence",[])}),"article_diagnostics":page.get("article_diagnostics",{}),"feed_entries":len(page.get("links",[])) if page.get("ingestion")=="xml_feed" else None})
             return page
         except Exception as exc:
             detail={"company":vendor["name"],"url":url,"kind":kind,"status":"error",**diagnostic(exc,"source_fetch")}
@@ -147,6 +153,68 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             return None
     def call(system,prompt):
         return decode(ask(system,json.dumps(prompt),config))
+    if engineering:
+        # Separate engineering path: dated feeds first, then official HTML,
+        # then bounded web search only when usable article evidence is absent.
+        for seg in vendor["segments"]:
+            pages=[]; feed_rows=[]; html_links=[]
+            def allowed_rows(rows):
+                return [x for x in rows if trusted(x.get("url",""),hosts) and medium_scope(x["url"],publications)]
+            def candidates(rows,kind,limit):
+                for entry in rows[:limit]:
+                    if listing_url(entry["url"]): continue
+                    page=get(entry["url"],kind)
+                    if not page or not page.get("text"): continue
+                    # Feed date mismatch is diagnostic and fails closed for
+                    # that candidate. Never copy feed date into article evidence.
+                    records=[r for r in page.get("evidence",[]) if engineering_record_valid(r)]
+                    hint=entry.get("published_at")
+                    if hint and records and any(r["published_at"]!=hint for r in records):
+                        trace.append({"company":vendor["name"],"segment":seg,"stage":"article_date_conflict","url":entry["url"],"feed_date":hint,"article_dates":[r["published_at"] for r in records]})
+                        continue
+                    if records: pages.append({**page,"evidence":records})
+            def usable():
+                return any(str(start)<=r["published_at"]<=str(end) and engineering_relevant(r["text"]) for p in pages for r in p.get("evidence",[]))
+            try:
+                for segment,url,kind in sources:
+                    if segment==seg and kind=="explicit_feed":
+                        fp=get(url,kind)
+                        if fp: feed_rows.extend(allowed_rows(fp["links"]))
+                prioritized=prioritize_feed(feed_rows,start,end)
+                trace.append({"company":vendor["name"],"segment":seg,"stage":"feed_discovery","entries":len(feed_rows),"prioritized":prioritized[:20]})
+                candidates(prioritized,"followup",8)
+                if not usable():
+                    for segment,url,kind in sources:
+                        if segment!=seg or kind=="explicit_feed": continue
+                        page=get(url,kind)
+                        if not page: continue
+                        html_links.extend(allowed_rows(page["links"]))
+                        for feed in page["feeds"]:
+                            fp=get(feed,"rss")
+                            if fp: feed_rows.extend(allowed_rows(fp["links"]))
+                    candidates(prioritize_feed(feed_rows,start,end),"followup",8)
+                    if not usable(): candidates(rank_links(html_links,hosts),"followup",8)
+                if not usable():
+                    try:
+                        hits=search(vendor["name"],start,end,hosts,{**cfg,"engineering":True,"publication_scopes":sorted(publications)},usage)
+                        hits=allowed_rows(hits)
+                        trace.append({"company":vendor["name"],"segment":seg,"stage":"web_search","urls":[x["url"] for x in hits]})
+                        candidates(hits,"article_fallback",8)
+                    except Exception as exc:
+                        errors.append({"company":vendor["name"],"segment":seg,**diagnostic(exc,"web_search"),**getattr(exc,"safe_detail",{})})
+                else:
+                    trace.append({"company":vendor["name"],"segment":seg,"stage":"web_search_skipped","reason":"usable_article_evidence"})
+                records=list({r["evidence_id"]:r for p in pages for r in p.get("evidence",[]) if str(start)<=r["published_at"]<=str(end) and engineering_record_valid(r) and engineering_relevant(r["text"])}.values())[:30]
+                trace.append({"company":vendor["name"],"segment":seg,"stage":"evidence","records":records})
+                if not records: continue
+                verified,events=research_facts(vendor["name"],seg,records,start,end,config,ask)
+                findings.extend(verified)
+                for event in events:
+                    trace.append({"company":vendor["name"],"segment":seg,**event})
+                    if event["issues"]: rejected.append({"company":vendor["name"],"segment":seg,**event})
+            except Exception as exc:
+                errors.append({"company":vendor["name"],"segment":seg,**diagnostic(exc,"analysis"),**getattr(exc,"safe_detail",{})})
+        return findings,health,errors
     try:
         hits=search(vendor["name"],start,end,hosts,{**cfg,"engineering":engineering,"publication_scopes":sorted(publications)},usage)
         trace.append({"company":vendor["name"],"stage":"web_search","urls":[x["url"] for x in hits]})
@@ -232,7 +300,8 @@ def main():
     vendors=select_vendors(json.loads((ROOT/"site/vendors.json").read_text()),args.company)
     findings=[]; health=[]; errors=[]; trace=[]; rejected=[]
     collector=Collector(timeout=15)
-    cfg["search_preflight"]=search_preflight(cfg,usage)
+    # Engineering-only runs use lazy discovery; no paid preflight before feeds.
+    cfg["search_preflight"]={"status":"deferred"} if all(v.get("source_type")=="engineering" for v in vendors) else search_preflight(cfg,usage)
     print("Search preflight:",json.dumps(cfg["search_preflight"]),flush=True)
     if cfg["search_preflight"]["status"]=="failed":
         errors.append({"stage":"search_preflight",**cfg["search_preflight"]})
