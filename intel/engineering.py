@@ -7,9 +7,10 @@ SEGMENTS=("Search & Discovery","Content Personalization",*ENGINEERING_SEGMENTS)
 TAXONOMY={
     "Search & Retrieval":r"\b(?:search|retrieval|rerank(?:ing)?|query understanding|semantic ranking|vector search|relevance)\b",
     "Recommendations & Personalization":r"\b(?:recommend(?:ation|ations|er|ers)|personaliz(?:ation|ed)|personalisation|user embeddings|affinity)\b",
-    "Generative & Agentic AI":r"\b(?:generative ai|genai|llms?|large language models?|agentic|rag|retrieval.augmented|ai agents?|shopping assistant|multimodal ai)\b",
-    "Catalog Intelligence":r"\b(?:catalog(?:ue)?|product attributes?|taxonomy|product enrichment|attribute extraction|product metadata)\b",
-    "ML Systems & Infrastructure":r"\b(?:machine learning|ml systems?|feature stores?|model serving|inference|training pipeline|model deployment|embeddings?|neural networks?)\b",
+    "Agentic Commerce & Tool Interoperability":r"\b(?:webmcp|model context protocol|agentic commerce|ai shopping agents?|storefront tools?|checkout tools?|agent.to.commerce|agent interoperability)\b|\bMCP\b",
+    "Generative & Agentic AI":r"\b(?:generative ai|genai|llms?|large language models?|agentic|rag|retrieval.augmented|ai agents?|shopping assistant|multimodal ai|webmcp|model context protocol|ai shopping agents?)\b",
+    "Catalog Intelligence":r"\b(?:catalog(?:ue)?|product attributes?|taxonomy|product enrichment|attribute extraction|product metadata|product option standardization|option mining|product variants?|standard product taxonomy)\b",
+    "ML Systems & Infrastructure":r"\b(?:machine learning|ml systems?|feature stores?|model serving|inference|training pipeline|model deployment|embeddings?|neural networks?|inference engine|tree ensembles?|predicate evaluations?|bitmask intersections?)\b",
     "Experimentation & Evaluation":r"\b(?:experimentation|a/b test(?:ing|s)?|evaluation|causal inference|offline metrics|online metrics)\b",
     "Commerce Architecture":r"\b(?:ecommerce|e-commerce|commerce|retail|grocery|marketplace|merchants?|checkout|shopping|product discovery|inventory|fulfillment|fulfilment|event.driven|data pipeline|apis?)\b",
 }
@@ -21,9 +22,10 @@ def engineering_relevant(text):
     # infrastructure words alone must not qualify unrelated engineering posts.
     tags=set(technology_topics(text))
     core=tags-{"Commerce Architecture","Experimentation & Evaluation"}
-    commerce=bool(re.search(r"\b(?:ecommerce|e-commerce|commerce|retail|grocery|marketplace|merchants?|shopping|shoppers?|customers?|catalog(?:ue)?|product discovery|recommendations?|personalization|ranking|search relevance)\b",text,re.I))
+    commerce=bool(re.search(r"\b(?:ecommerce|e-commerce|commerce|retail|grocery|marketplace|merchants?|shopping|shoppers?|customers?|catalog(?:ue)?|product discovery|recommendations?|personalization|ranking|search relevance|storefronts?|checkout|delivery estimates?|delivery dates?)\b",text,re.I))
     ai=bool(tags&{"Generative & Agentic AI","ML Systems & Infrastructure"})
-    return bool(core and (commerce or ai) or commerce and "Experimentation & Evaluation" in tags)
+    agent_tools=bool(re.search(r"\b(?:webmcp|model context protocol|agentic commerce|ai shopping agents?)\b",text,re.I) or re.search(r"\bMCP\b",text) and re.search(r"\b(?:agents?|tools?|protocol|llms?|storefronts?|checkout)\b",text,re.I))
+    return bool(agent_tools or core and (commerce or ai) or commerce and "Experimentation & Evaluation" in tags)
 
 def medium_scope(url,publications):
     """Shared host must match an exact configured publication path.
@@ -52,4 +54,4 @@ def engineering_article(url):
         return path.startswith("/careers/tech-blog/") and len(path.split("/"))>=4
     return False
 
-ENGINEERING_EXTRACTION="""For engineering organizations, extract dated documented implementations, experiments, design decisions or technical improvements relevant to commerce, search, recommendations, catalog intelligence, AI/ML systems or evaluation. Do not require a commercial product launch: kind product may be an exact named system, feature or technical initiative in a cited span. Kind change describes the documented implementation or experiment; architecture describes actual mechanisms and trade-offs. Distinguish experiments from production deployments. Do not infer commercial availability from article publication. Ignore job ads, company culture, generic corporate news and unrelated infrastructure. Include only relevant developments. Potential business value must be qualified and grounded in the source."""
+ENGINEERING_EXTRACTION="""For engineering organizations, extract dated documented implementations, experiments, design decisions or technical improvements relevant to commerce, search, recommendations, catalog intelligence, AI/ML systems or evaluation. Do not require a commercial product launch: kind product may be an exact named system, feature or technical initiative in a cited span. Kind change describes the documented implementation or experiment; architecture describes actual mechanisms and trade-offs. Distinguish experiments from production deployments. Do not infer commercial availability from article publication. Ignore job ads, company culture, generic corporate news and unrelated infrastructure. WebMCP, Model Context Protocol, agentic commerce, storefront/checkout tools and agent interoperability are relevant. Operational throughput or sales statistics alone are not technical developments; require a documented implementation or design change. Include only relevant developments. Potential business value must be qualified and grounded in the source."""
