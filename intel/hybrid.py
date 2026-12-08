@@ -157,22 +157,30 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         # Separate engineering path: dated feeds first, then official HTML,
         # then bounded web search only when usable article evidence is absent.
         for seg in vendor["segments"]:
-            pages=[]; feed_rows=[]; html_links=[]
+            pages=[]; feed_rows=[]; html_links=[]; attempted={}; known_dated=set()
             def allowed_rows(rows):
                 return [x for x in rows if trusted(x.get("url",""),hosts) and medium_scope(x["url"],publications)]
             def candidates(rows,kind,limit):
                 for entry in rows[:limit]:
                     if listing_url(entry["url"]): continue
+                    key=article_key(entry["url"])
+                    if entry.get("published_at"): known_dated.add(key)
+                    if key in attempted: continue
+                    attempted[key]="retrieval_failed"
                     page=get(entry["url"],kind)
                     if not page or not page.get("text"): continue
+                    attempted[key]="parse_failed"
                     # Feed date mismatch is diagnostic and fails closed for
                     # that candidate. Never copy feed date into article evidence.
                     records=[r for r in page.get("evidence",[]) if engineering_record_valid(r)]
                     hint=entry.get("published_at")
                     if hint and records and any(r["published_at"]!=hint for r in records):
                         trace.append({"company":vendor["name"],"segment":seg,"stage":"article_date_conflict","url":entry["url"],"feed_date":hint,"article_dates":[r["published_at"] for r in records]})
+                        attempted[key]="date_conflict"
                         continue
-                    if records: pages.append({**page,"evidence":records})
+                    if records:
+                        attempted[key]="parsed"
+                        pages.append({**page,"evidence":records})
             def usable():
                 return any(str(start)<=r["published_at"]<=str(end) and engineering_relevant(r["text"]) for p in pages for r in p.get("evidence",[]))
             try:
@@ -194,7 +202,9 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                             if fp: feed_rows.extend(allowed_rows(fp["links"]))
                     candidates(prioritize_feed(feed_rows,start,end),"followup",8)
                     if not usable(): candidates(rank_links(html_links,hosts),"followup",8)
-                if not usable():
+                # Searching for the same known URLs cannot repair parsing.
+                known_parse_failure=bool(known_dated) and all(attempted.get(k) in ("parse_failed","date_conflict") for k in known_dated)
+                if not usable() and not known_parse_failure:
                     try:
                         hits=search(vendor["name"],start,end,hosts,{**cfg,"engineering":True,"publication_scopes":sorted(publications)},usage)
                         hits=allowed_rows(hits)
@@ -203,8 +213,11 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                     except Exception as exc:
                         errors.append({"company":vendor["name"],"segment":seg,**diagnostic(exc,"web_search"),**getattr(exc,"safe_detail",{})})
                 else:
-                    trace.append({"company":vendor["name"],"segment":seg,"stage":"web_search_skipped","reason":"usable_article_evidence"})
+                    trace.append({"company":vendor["name"],"segment":seg,"stage":"web_search_skipped","reason":"known_dated_candidates_failed_parsing" if known_parse_failure else "usable_article_evidence"})
                 records=list({r["evidence_id"]:r for p in pages for r in p.get("evidence",[]) if str(start)<=r["published_at"]<=str(end) and engineering_record_valid(r) and engineering_relevant(r["text"])}.values())[:30]
+                failed=sum(v!="parsed" for v in attempted.values())
+                coverage_status="partial" if failed and records else "evidence_unavailable" if failed and not records else "verified_evidence" if records else "no_qualifying_evidence"
+                trace.append({"company":vendor["name"],"segment":seg,"stage":"evidence_coverage","status":coverage_status,"attempted_articles":len(attempted),"parsed_articles":sum(v=="parsed" for v in attempted.values()),"failed_articles":failed,"qualifying_records":len(records),"known_dated_candidates":len(known_dated),"outcomes":[{"url_key":list(k),"status":v} for k,v in attempted.items()]})
                 trace.append({"company":vendor["name"],"segment":seg,"stage":"evidence","records":records})
                 if not records: continue
                 verified,events=research_facts(vendor["name"],seg,records,start,end,config,ask)
@@ -314,15 +327,16 @@ def main():
         key=(f["company"],f["segment"],f["published_at"],f["evidence_id"],re.sub(r"[^a-z0-9]","",f["title"].lower()),tuple(sorted(c["claim_id"] for c in f.get("verified_claims",[]) if c["kind"]=="change")))
         unique.setdefault(key,f)
     findings=list(unique.values())
-    state="partial" if errors else "complete"
+    evidence_coverage=[x for x in trace if x.get("stage")=="evidence_coverage"]
+    state="partial" if errors or any(x["status"] in ("partial","evidence_unavailable") for x in evidence_coverage) else "complete"
     if not any(h["status"]=="accessible" for h in health): state="failed"
     report={"week_start":str(start),"week_end":str(args.end),"status":"draft","execution_status":state,
             "provider":config["provider"],"model":config["model"],"companies_attempted":[v["name"] for v in vendors],
-            "coverage":health,"findings":findings,"claim_metrics":claim_metrics(trace),"errors":errors,"search_preflight":cfg["search_preflight"],
+            "coverage":health,"evidence_coverage":evidence_coverage,"findings":findings,"claim_metrics":claim_metrics(trace),"errors":errors,"search_preflight":cfg["search_preflight"],
             "notice":"Model-reviewed drafts; verify original sources before publishing. No findings does not establish no releases."}
     out=ROOT/"private_data"; out.mkdir(exist_ok=True)
     for name,obj in {"weekly-digest":report,"source-health":health,"research-trace":trace,"rejected-findings":rejected,
-                     "llm-usage":usage,"search-preflight":cfg["search_preflight"],"execution-summary":{"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"claim_metrics":claim_metrics(trace)}}.items():
+                     "llm-usage":usage,"search-preflight":cfg["search_preflight"],"execution-summary":{"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"evidence_coverage":evidence_coverage,"claim_metrics":claim_metrics(trace)}}.items():
         (out/(name+".json")).write_text(json.dumps(obj,indent=2)+"\n")
     write_reports(report,out)
     if state=="partial": print("::warning::Partial research coverage; inspect source-health and digest artifacts.")

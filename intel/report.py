@@ -22,6 +22,11 @@ def write_reports(report,out):
                 fields.extend([("Documentation depth",x["documentation_depth"]),("Verified facts"," | ".join(c["claim_id"]+": "+c["text"] for c in x["verified_claims"] if c["kind"]!="potential_value")),("Qualified interpretations"," | ".join(c["claim_id"]+": "+c["text"] for c in x["verified_claims"] if c["kind"]=="potential_value") or "None"),("Evidence references"," | ".join(c["claim_id"]+": "+", ".join(c["span_ids"]) for c in x["verified_claims"]))])
             lines.extend(["### "+label]+[k+": "+v for k,v in fields]+[""])
             body.append("<article><h3>"+escape(label)+"</h3>"+"".join("<p><strong>"+escape(k)+":</strong> "+escape(v)+"</p>" for k,v in fields)+"</article>")
+    if report.get("evidence_coverage"):
+        lines.extend(["## Engineering evidence coverage",""]); body.append("<h2>Engineering evidence coverage</h2>")
+        for x in report["evidence_coverage"]:
+            row=x["company"]+" | "+x["status"]+" | "+str(x["parsed_articles"])+"/"+str(x["attempted_articles"])+" articles parsed"
+            lines.append("- "+row);body.append("<p>"+escape(row)+"</p>")
     lines.extend(["## Source coverage",""]); body.append("<h2>Source coverage</h2><ul>")
     for h in report["coverage"]:
         row=h["company"]+" | "+h["status"]+" | "+h["url"]

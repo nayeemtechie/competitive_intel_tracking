@@ -35,26 +35,37 @@ class ArticleHTML(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.stack=[]; self.regions=[]; self.h1=[]; self.meta=[]; self.canon=[]; self.og=[]; self.ld=[]; self.script=None
-        self.article_count=0; self.listing_schema=False
+        self.article_count=0; self.listing_schema=False; self.headings=[]; self.next_article=0; self.structure=[]
     def handle_starttag(self,tag,attrs):
         a=dict(attrs); parent=self.stack[-1] if self.stack else {}
         hidden=parent.get("hidden",False) or tag in SKIP or bool(NOISE.search((a.get("class") or "")+" "+(a.get("id") or "")))
         region=parent.get("region")
-        if tag=="article" and not hidden: self.article_count+=1
+        owner=parent.get("owner")
+        if tag=="article" and not hidden:
+            self.article_count+=1; self.next_article+=1; owner=self.next_article
         explicit=(a.get("itemprop")=="articleBody" or bool(re.search(r"(?:^|[\s_-])(?:article-body|article-content|post-content|post-body|blog-content|blog-post-content|rich-text)(?:$|[\s_-])",a.get("class") or "",re.I)))
-        if not hidden and (explicit or tag=="article" or tag=="main") and (region is None or explicit):
-            region={"kind":"explicit_body" if explicit else tag,"parts":[],"dates":[],"paragraphs":[]}
+        if not hidden and (explicit or tag=="article" or tag=="main") and (region is None or explicit or tag=="article"):
+            region={"kind":"explicit_body" if explicit else tag,"parts":[],"dates":[],"paragraphs":[],"owner":owner,"headings":[],"visible_dates":[],"meta":[]}
             self.regions.append(region)
-        frame={"tag":tag,"hidden":hidden,"region":region,"heading":tag=="h1" or parent.get("heading",False),"paragraph":None}
+        frame={"tag":tag,"hidden":hidden,"region":region,"owner":owner,"heading":tag=="h1" or parent.get("heading",False),"paragraph":None,"heading_parts":None}
+        if tag=="h1" and not hidden:
+            frame["heading_parts"]=[]; self.headings.append((owner,frame["heading_parts"]))
+            if region is not None: region["headings"].append(frame["heading_parts"])
+        else: frame["heading_parts"]=parent.get("heading_parts")
+        if len(self.structure)<100 and (tag in {"article","main","h1","time"} or explicit):
+            # Structural fixture: allowlisted tag, region flags and counts only.
+            self.structure.append({"tag":tag,"hidden":hidden,"explicit_body":explicit,"article_owner":owner,"publication_time":tag=="time" and (a.get("itemprop")=="datePublished" or "pubdate" in a)})
         if tag=="p" and not hidden and region is not None:
             frame["paragraph"]=[];region["paragraphs"].append(frame["paragraph"])
         else: frame["paragraph"]=parent.get("paragraph")
         if tag=="meta":
             k=(a.get("property") or a.get("name") or a.get("itemprop") or "").lower()
             value=a.get("content") or ""
-            if k in {"article:published_time","datepublished","publication_date","pubdate","publishdate","dc.date.issued","dcterms.issued","og:published_time","date_published"}: self.meta.append((value,"publication_metadata"))
-            if k=="og:url": self.canon.append(value)
-            if k=="og:type": self.og.append(value.lower())
+            if k in {"article:published_time","datepublished","publication_date","pubdate","publishdate","dc.date.issued","dcterms.issued","og:published_time","date_published"}:
+                if any(f["tag"]=="head" for f in self.stack): self.meta.append((value,"publication_metadata"))
+                elif not hidden and region is not None: region["meta"].append((value,"publication_metadata"))
+            if k=="og:url" and any(f["tag"]=="head" for f in self.stack): self.canon.append(value)
+            if k=="og:type" and any(f["tag"]=="head" for f in self.stack): self.og.append(value.lower())
         if tag=="link" and "canonical" in (a.get("rel") or "").lower().split(): self.canon.append(a.get("href") or "")
         if tag=="script" and a.get("type")=="application/ld+json": self.script=[]
         if not hidden and region is not None:
@@ -80,6 +91,7 @@ class ArticleHTML(HTMLParser):
         f=self.stack[-1]
         if f["hidden"]: return
         if f["heading"]: self.h1.append(data)
+        if f["heading_parts"] is not None: f["heading_parts"].append(data)
         if f["region"] is not None: f["region"]["parts"].append(data)
         if f["paragraph"] is not None: f["paragraph"].append(data)
 
@@ -111,41 +123,77 @@ def article_records(url,html):
     if any(not same_article(url,urljoin(url,c)) for c in p.canon if c):
         diag["issues"].append("canonical_identity_conflict");return [],diag
     nodes=[n for x in p.ld for n in ld_nodes(x)]
-    matched=[]; unidentified=[]
+    matched=[]; unidentified=[]; primary_collection=0; secondary_collection=0; foreign_articles=0
     for n in nodes:
         types=n.get("@type",[])
         types=[types] if isinstance(types,str) else types if isinstance(types,list) else []
-        if any(t in {"CollectionPage","ItemList","SearchResultsPage"} for t in types):
-            if not identities(n) or any(same_article(url,urljoin(url,i)) for i in identities(n)): p.listing_schema=True
-        if not any(t in ARTICLE_TYPES for t in types): continue
         ids=identities(n)
-        if ids and all(same_article(url,urljoin(url,i)) for i in ids): matched.append(n)
+        same=bool(ids) and all(same_article(url,urljoin(url,i)) for i in ids)
+        if any(t in {"CollectionPage","ItemList","SearchResultsPage"} for t in types):
+            # Anonymous ItemList is commonly related content, not page identity.
+            if same and any(t in {"CollectionPage","SearchResultsPage"} for t in types): primary_collection+=1
+            else: secondary_collection+=1
+        if not any(t in ARTICLE_TYPES for t in types): continue
+        if same: matched.append(n)
         elif not ids: unidentified.append(n)
-        else:
-            diag["issues"].append("unrelated_json_ld_article_ignored")
-    if p.listing_schema or p.article_count>1 and not matched:
+        else: foreign_articles+=1
+    if foreign_articles: diag["issues"].append("unrelated_json_ld_article_ignored")
+    headings=[(owner,norm("".join(parts))) for owner,parts in p.headings if norm("".join(parts))]
+    def region_info(r):
+        body="\n".join(norm(x) for x in "".join(r["parts"]).splitlines() if norm(x))
+        prose=sum(len(t) for t in (norm("".join(x)) for x in r["paragraphs"]) if len(t)>=80)
+        return body,prose
+    diag["classification"]={"article_elements":p.article_count,"matched_article_nodes":len(matched),"unidentified_article_nodes":len(unidentified),"foreign_article_nodes":foreign_articles,"primary_collection_nodes":primary_collection,"secondary_collection_nodes":secondary_collection,"canonical_count":len(p.canon),"og_article": "article" in p.og,"h1_count":len(headings)}
+    diag["structural_fixture"]={"nodes":p.structure,"regions":[{"kind":r["kind"],"article_owner":r["owner"],"body_chars":len(region_info(r)[0]),"prose_chars":region_info(r)[1],"publication_markers":len(r["dates"])+len(r["meta"]),"h1_count":len(r["headings"])} for r in p.regions[:30]]}
+    if primary_collection and not matched:
         diag["page_type"]="listing";diag["issues"].append("listing_structure");return [],diag
-    # An unidentified JSON-LD node alone cannot establish page identity.
-    if not matched and len(unidentified)==1 and p.article_count==1 and p.canon: matched=unidentified
-    # Prefer explicit body or article over broad main container. Never use
-    # whole page text; main fallback requires article metadata identity.
-    regions=sorted(p.regions,key=lambda r:({"explicit_body":3,"article":2,"main":1}[r["kind"]],sum(len(x) for x in r["parts"])),reverse=True)
-    region=next((r for r in regions if r["kind"]!="main" or matched or ("article" in p.og and p.canon)),None)
-    if region is None:
-        diag["issues"].append("article_body_not_isolated");return [],diag
-    if not (matched or p.article_count==1 or "article" in p.og and p.canon):
-        diag["issues"].append("article_identity_unverified");return [],diag
-    body="\n".join(norm(x) for x in "".join(region["parts"]).splitlines() if norm(x))
-    paragraphs=[norm("".join(x)) for x in region["paragraphs"]]
-    # Reject headline/card collections; require meaningful prose in isolated body.
-    if len(body)<240 or sum(len(x) for x in paragraphs if len(x)>=80)<200:
-        diag["issues"].append("insufficient_article_prose");diag["body_chars"]=len(body);return [],diag
+    # Head metadata is page-scoped only if canonical agrees with fetched URL.
+    # A unique substantive region plus a unique primary H1 and canonical URL
+    # can identify an article even with secondary cards/anonymous collections.
+    candidates_regions=[]
+    for region in p.regions:
+        body,prose=region_info(region)
+        if len(body)<240 or prose<200: continue
+        if region["kind"]=="main" and (p.article_count or not (matched or "article" in p.og and p.canon)): continue
+        owned=[t for owner,t in headings if owner==region["owner"]]
+        if len(owned)==1: title=owned[0]
+        elif len(headings)==1: title=headings[0][1]
+        else: title=""
+        names=[norm(n["headline"]) for n in matched if isinstance(n.get("headline"),str)]
+        if title and names and not any(title.casefold()==n.casefold() for n in names): continue
+        if not title and len(set(names))==1: title=names[0]
+        if not title: continue
+        if not (matched or p.canon and (region["kind"]=="explicit_body" or region["kind"]=="article" or "article" in p.og)):
+            continue
+        candidates_regions.append((region,body,prose,title))
+    # Prefer a specific isolated body over its own containing article.
+    explicit=[x for x in candidates_regions if x[0]["kind"]=="explicit_body"]
+    if explicit:
+        owners={x[0]["owner"] for x in explicit}
+        candidates_regions=[x for x in candidates_regions if x[0]["kind"]=="explicit_body" or x[0]["owner"] not in owners]
+    if len(candidates_regions)!=1:
+        if not candidates_regions and p.article_count==1 and any(len(region_info(r)[0])<240 for r in p.regions):
+            diag["issues"].append("insufficient_article_prose")
+        elif p.article_count>1 or secondary_collection:
+            diag["page_type"]="listing" if not candidates_regions else "ambiguous"
+            diag["issues"].append("listing_structure" if not candidates_regions else "ambiguous_primary_article")
+        else: diag["issues"].append("article_identity_unverified")
+        return [],diag
+    region,body,prose,title=candidates_regions[0]
+    # Anonymous article schema is usable only with unique primary body,
+    # matching canonical and matching explicit headline.
+    if not matched and len(unidentified)==1 and p.canon and isinstance(unidentified[0].get("headline"),str) and norm(unidentified[0]["headline"]).casefold()==title.casefold():
+        matched=unidentified
     diag["page_type"]="article";diag["body_kind"]=region["kind"];diag["body_chars"]=len(body)
-    candidates=list(p.meta)+list(region["dates"])
-    # Article header may sit outside explicit body; only use marked publication
-    # times from the article region, not arbitrary dates or dateModified.
-    for r in p.regions:
-        if r["kind"]=="article" and r is not region: candidates.extend(r["dates"])
+    diag["classification"]["selected_article_owner"]=region["owner"]
+    diag["classification"]["primary_prose_chars"]=prose
+    candidates=list(p.meta) if p.canon or matched else []
+    candidates+=list(region["dates"])+list(region["meta"])
+    # Only the selected region's own article header, never sibling articles.
+    if region["owner"] is not None:
+        for other in p.regions:
+            if other is not region and other["kind"]=="article" and other["owner"]==region["owner"]:
+                candidates+=other["dates"]+other["meta"]
     for n in matched:
         if isinstance(n.get("datePublished"),str): candidates.append((n["datePublished"],"json_ld_publication"))
     if not candidates:
@@ -164,9 +212,7 @@ def article_records(url,html):
     if len({x[0] for x in valid})!=1:
         diag["issues"].append("article_publication_date_conflict");return [],diag
     d,quote,origin=sorted(valid,key=lambda x:{"json_ld_publication":0,"publication_metadata":1,"time_publication":2,"visible_date_heading":3}[x[2]])[0]
-    title=norm(" ".join(p.h1))
-    if not title:
-        title=next((norm(n["headline"]) for n in matched if isinstance(n.get("headline"),str)),"")
+    # title belongs to the selected primary region, not all H1 elements.
     # Bound evidence to 12k article characters; retain source title and explicit
     # publication quote, with provenance separate from article prose.
     text="\n".join(x for x in (title,quote,body[:12000]) if x)
