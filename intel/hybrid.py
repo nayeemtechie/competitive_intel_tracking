@@ -18,7 +18,7 @@ from .research import (ROOT, ANALYZE, VERIFY, RESEARCH, decode, diagnostic,
 from .report import write_reports
 from .structured import analyze_structured
 from .reviewer import review_finding
-from .facts import research_facts
+from .facts import research_facts,claim_metrics
 from .discovery import clean_url, rank_links, article_links, article_score, search_prompt, article_key, irrelevant
 from .evidence import extract_records, validate_reference, ANALYZE_IDS
 
@@ -232,11 +232,11 @@ def main():
     if not any(h["status"]=="accessible" for h in health): state="failed"
     report={"week_start":str(start),"week_end":str(args.end),"status":"draft","execution_status":state,
             "provider":config["provider"],"model":config["model"],"companies_attempted":[v["name"] for v in vendors],
-            "coverage":health,"findings":findings,"errors":errors,"search_preflight":cfg["search_preflight"],
+            "coverage":health,"findings":findings,"claim_metrics":claim_metrics(trace),"errors":errors,"search_preflight":cfg["search_preflight"],
             "notice":"Model-reviewed drafts; verify original sources before publishing. No findings does not establish no releases."}
     out=ROOT/"private_data"; out.mkdir(exist_ok=True)
     for name,obj in {"weekly-digest":report,"source-health":health,"research-trace":trace,"rejected-findings":rejected,
-                     "llm-usage":usage,"search-preflight":cfg["search_preflight"],"execution-summary":{"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors)}}.items():
+                     "llm-usage":usage,"search-preflight":cfg["search_preflight"],"execution-summary":{"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"claim_metrics":claim_metrics(trace)}}.items():
         (out/(name+".json")).write_text(json.dumps(obj,indent=2)+"\n")
     write_reports(report,out)
     if state=="partial": print("::warning::Partial research coverage; inspect source-health and digest artifacts.")

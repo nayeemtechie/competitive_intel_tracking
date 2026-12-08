@@ -12,7 +12,7 @@ from .discovery import clean_url,article_key
 from .report import write_reports
 from .structured import analyze_structured
 from .reviewer import review_finding
-from .facts import research_facts
+from .facts import research_facts,claim_metrics
 
 def expected_match(case,f):
     return article_key(f["source_url"])==article_key(case["url"]) and f["published_at"]==case["date"] and all(k.casefold() in (f["title"]+" "+f["summary"]).casefold() for k in case["keywords"])
@@ -36,6 +36,7 @@ def direct(case,vendor,start,end,collector,config,cfg,fetch=retrieve,ask=complet
         stages[stage]="passed";stage="analysis"
         findings,events=research_facts(case["company"],vendor["segments"][0],records,start,end,config,ask)
         row["fact_diagnostics"]=events
+        row["claim_metrics"]=claim_metrics(events)
         extraction=[e for e in events if e["stage"]=="fact_extraction"]
         reviews=[e for e in events if e["stage"]=="fact_review"]
         stages["analysis"]="passed" if any(e["proposed"] for e in extraction) else "miss"
@@ -80,6 +81,7 @@ def main():
             extracted=any(article_key(r["source_url"])==key and r["published_at"]==case["date"] for x in t if x["stage"]=="evidence" for r in x.get("records",[]))
             accepted=any(expected_match(case,x) for x in f)
             row={"company":case["company"],"expected":case["feature"],"date":case["date"],"source":case["url"],"discovered":discovered,"accepted":accepted,"findings":f,"errors":e,"coverage":h,"stages":{"search_discovery":"passed" if discovered else "miss","retrieval":"passed" if retrieved else "miss","date_extraction":"passed" if extracted else "miss","expected_match":"passed" if accepted else "miss"}}
+        if args.mode!="direct": row["claim_metrics"]=claim_metrics(t)
         rows.append(row)
         print(case["company"],args.mode,"PASS" if row["accepted"] else "MISS",json.dumps(row["stages"]),flush=True)
     out=ROOT/"private_data"/"benchmarks";out.mkdir(parents=True,exist_ok=True)
