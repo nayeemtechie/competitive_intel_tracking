@@ -36,7 +36,7 @@ class FactTests(unittest.TestCase):
                 self.assertNotIn("improves conversion",f[0]["owner_value"])
                 self.assertEqual(f[0]["status"],"draft")
                 self.assertTrue(f[0]["field_claim_ids"]["summary"])
-                self.assertTrue(log[-1]["rejected_claims"])
+                self.assertTrue(any(e["rejected_claims"] for e in log if e["stage"]=="fact_review"))
     def test_sparse_adobe(self):
         f,_=self.run_case(4,reject=("potential_value",))
         self.assertEqual(f[0]["documentation_depth"],"limited")
