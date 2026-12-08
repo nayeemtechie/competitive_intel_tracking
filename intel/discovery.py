@@ -1,5 +1,6 @@
 """Deterministic URL hygiene and article-first discovery."""
 import re
+from .engineering import engineering_article
 from urllib.parse import urlsplit,urlunsplit,parse_qsl,urlencode,urljoin
 from html.parser import HTMLParser
 TRACKING={"gclid","fbclid","msclkid","mc_cid","mc_eid","_hsenc","_hsmi"}
@@ -66,6 +67,8 @@ def irrelevant(url):
     p=urlsplit(url).path.lower().strip("/")
     p=LOCALE.sub("","/"+p).strip("/")
     parts=p.split("/")
+    if engineering_article(url):
+        return any(x in {"newsletter","subscribe","subscription","login","signup","contact","privacy","terms","webinars","jobs","job"} for x in parts)
     return any(x in {"newsletter","subscribe","subscription","login","signup","contact","careers","privacy","terms","webinars"} or "newsletter" in x for x in parts) or (len(parts)==2 and parts[0]=="blog" and parts[1] in {"ai","ux","ecommerce","engineering","algolia","product"})
 def dedup_articles(rows):
     out={}

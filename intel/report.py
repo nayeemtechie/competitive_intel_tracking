@@ -1,21 +1,23 @@
 """Safe static private report rendering, no external dependencies."""
 from html import escape
 from collections import Counter
+from .engineering import SEGMENTS
 
 def write_reports(report,out):
     title="Weekly Product & Technology Digest"
     period=report["week_start"]+" to "+report["week_end"]
     findings=report["findings"]
     counts=Counter(x["company"] for x in findings)
-    summary=f'{len(findings)} model-reviewed findings across {len(counts)} vendors; {len(report["companies_attempted"])} attempted; {len(report["errors"])} errors. Status: {report["execution_status"]}.'
+    summary=f'{len(findings)} model-reviewed findings across {len(counts)} organizations; {len(report["companies_attempted"])} attempted; {len(report["errors"])} errors. Status: {report["execution_status"]}.'
     lines=[f"# {title}",period,"",report["notice"],"", "## Executive summary",summary,""]
     body=[f"<h1>{escape(title)}</h1><p>{escape(period)}</p><p>{escape(report['notice'])}</p><h2>Executive summary</h2><p>{escape(summary)}</p>"]
-    for seg in ("Search & Discovery","Content Personalization"):
+    for seg in SEGMENTS:
         lines.extend(["## "+seg,""]); body.append("<h2>"+escape(seg)+"</h2>")
         for x in findings:
             if x["segment"]!=seg: continue
             label=x["company"]+" — "+x["title"]
-            fields=[("Date",x["published_at"]),("Maturity",x["maturity"]),("What changed",x["summary"]),("Architect perspective",x["architecture"]),("Owner perspective",x["owner_value"]),("Source",x["source_url"])]
+            fields=[("Date",x["published_at"]),("Maturity",x["maturity"] if x.get("intelligence_type")!="engineering" else "Not applicable — engineering research"),("What changed",x["summary"]),("Architect perspective",x["architecture"]),("Owner perspective",x["owner_value"]),("Source",x["source_url"])]
+            if x.get("technology_topics"): fields.append(("Technology topics",", ".join(x["technology_topics"])))
             if x.get("pipeline")=="evidence_first":
                 fields.extend([("Documentation depth",x["documentation_depth"]),("Verified facts"," | ".join(c["claim_id"]+": "+c["text"] for c in x["verified_claims"] if c["kind"]!="potential_value")),("Qualified interpretations"," | ".join(c["claim_id"]+": "+c["text"] for c in x["verified_claims"] if c["kind"]=="potential_value") or "None"),("Evidence references"," | ".join(c["claim_id"]+": "+", ".join(c["span_ids"]) for c in x["verified_claims"]))])
             lines.extend(["### "+label]+[k+": "+v for k,v in fields]+[""])

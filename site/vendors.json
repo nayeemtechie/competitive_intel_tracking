@@ -296,5 +296,148 @@
         "status": "pending_validation"
       }
     ]
+  },
+  {
+    "name": "DoorDash Engineering",
+    "segments": [
+      "Retail & Marketplace Engineering"
+    ],
+    "source_type": "engineering",
+    "sources": [
+      {
+        "segment": "Retail & Marketplace Engineering",
+        "url": "https://careersatdoordash.com/engineering-blog/",
+        "status": "pending_validation",
+        "kind": "html"
+      },
+      {
+        "segment": "Retail & Marketplace Engineering",
+        "url": "https://doordash.engineering/blog/rss",
+        "status": "pending_validation",
+        "kind": "rss"
+      }
+    ]
+  },
+  {
+    "name": "Walmart Global Tech",
+    "segments": [
+      "Retail & Marketplace Engineering"
+    ],
+    "source_type": "engineering",
+    "sources": [
+      {
+        "segment": "Retail & Marketplace Engineering",
+        "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post.html",
+        "status": "pending_validation",
+        "kind": "html"
+      },
+      {
+        "segment": "Retail & Marketplace Engineering",
+        "url": "https://medium.com/feed/walmartglobaltech",
+        "status": "pending_validation",
+        "kind": "rss",
+        "publication": "walmartglobaltech"
+      }
+    ]
+  },
+  {
+    "name": "Target Tech",
+    "segments": [
+      "Retail & Marketplace Engineering"
+    ],
+    "source_type": "engineering",
+    "sources": [
+      {
+        "segment": "Retail & Marketplace Engineering",
+        "url": "https://tech.target.com/",
+        "status": "pending_validation",
+        "kind": "html"
+      }
+    ]
+  },
+  {
+    "name": "Wayfair Tech",
+    "segments": [
+      "Retail & Marketplace Engineering"
+    ],
+    "source_type": "engineering",
+    "sources": [
+      {
+        "segment": "Retail & Marketplace Engineering",
+        "url": "https://www.aboutwayfair.com/careers/tech-blog",
+        "status": "pending_validation",
+        "kind": "html"
+      },
+      {
+        "segment": "Retail & Marketplace Engineering",
+        "url": "https://www.aboutwayfair.com/tag/engineering",
+        "status": "pending_validation",
+        "kind": "html"
+      }
+    ]
+  },
+  {
+    "name": "Shopify Engineering",
+    "segments": [
+      "Adjacent Commerce Engineering"
+    ],
+    "source_type": "engineering",
+    "sources": [
+      {
+        "segment": "Adjacent Commerce Engineering",
+        "url": "https://shopify.engineering/",
+        "status": "pending_validation",
+        "kind": "html"
+      },
+      {
+        "segment": "Adjacent Commerce Engineering",
+        "url": "https://shopify.engineering/blog.atom",
+        "status": "pending_validation",
+        "kind": "atom"
+      }
+    ]
+  },
+  {
+    "name": "Uber Engineering",
+    "segments": [
+      "Adjacent Commerce Engineering"
+    ],
+    "source_type": "engineering",
+    "sources": [
+      {
+        "segment": "Adjacent Commerce Engineering",
+        "url": "https://www.uber.com/blog/engineering/",
+        "status": "pending_validation",
+        "kind": "html"
+      },
+      {
+        "segment": "Adjacent Commerce Engineering",
+        "url": "https://www.uber.com/us/en/blog/feed/",
+        "status": "pending_validation",
+        "kind": "rss"
+      }
+    ]
+  },
+  {
+    "name": "Airbnb Engineering & Data Science",
+    "segments": [
+      "Adjacent Commerce Engineering"
+    ],
+    "source_type": "engineering",
+    "sources": [
+      {
+        "segment": "Adjacent Commerce Engineering",
+        "url": "https://airbnb.tech/blog/",
+        "status": "pending_validation",
+        "kind": "html"
+      },
+      {
+        "segment": "Adjacent Commerce Engineering",
+        "url": "https://medium.com/feed/airbnb-engineering",
+        "status": "pending_validation",
+        "kind": "rss",
+        "publication": "airbnb-engineering"
+      }
+    ]
   }
 ]

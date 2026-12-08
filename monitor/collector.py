@@ -89,7 +89,9 @@ class Collector:
         time.sleep(max(0, delay - (time.monotonic() - self.last_request.get(host, 0))))
         self.last_request[host] = time.monotonic()
         return self.opener.open(Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})}), timeout=self.timeout)
-    def _open(self, url, headers=None, robots_request=False):
+    def _open(self, url, headers=None, robots_request=False, url_policy=None):
+        if url_policy is not None and not robots_request and not url_policy(url):
+            raise PermissionError("URL outside source publication scope")
         for hop in range(6):
             try:
                 return self._open_once(url, headers)
@@ -101,6 +103,8 @@ class Collector:
                 if hop == 5:
                     raise ValueError("Redirect limit exceeded")
                 if not robots_request:
+                    if url_policy is not None and not url_policy(target):
+                        raise PermissionError("Redirect outside source publication scope")
                     self._allowed(target)
                 # Do not forward conditional headers to another resource.
                 url, headers = target, None
