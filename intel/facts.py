@@ -7,6 +7,7 @@ from .evidence import norm, publication_valid, headline_only, maturity_options, 
 from .spans import evidence_spans
 from .research import decode
 from .llm import complete
+from .engineering import ENGINEERING_SEGMENTS, ENGINEERING_EXTRACTION, technology_topics, engineering_relevant
 
 KINDS=("product","change","architecture","capability","availability","potential_value")
 def obj(props):
@@ -132,7 +133,8 @@ def synthesize(record,claims,spans):
 def research_facts(company,segment,records,start,end,config,ask=complete):
     diagnostics=[]; findings=[]
     records={r["evidence_id"]:r for r in records if publication_valid(r) and not headline_only(r) and str(start)<=r["published_at"]<=str(end)}
-    rows=list(records.values())
+    engineering=segment in ENGINEERING_SEGMENTS
+    rows=[r for r in records.values() if not engineering or engineering_relevant(r["text"])]
     for offset in range(0,len(rows),12):
         batch=rows[offset:offset+12]
         maps={r["evidence_id"]:{s["id"]:s for s in evidence_spans(r)} for r in batch}
@@ -143,7 +145,7 @@ def research_facts(company,segment,records,start,end,config,ask=complete):
         complete_groups=[]; partial=[]; reasons=[]
         for attempt in (1,2):
             if attempt==2 and not reasons: break
-            prompt=EXTRACT
+            prompt=EXTRACT+("\n"+ENGINEERING_EXTRACTION if engineering else "")
             if attempt==2:
                 prompt+="\nCorrect extraction defects: "+", ".join(sorted(set(reasons)))+". Return corrected incomplete groups only, using original evidence. Copy the exact product/feature identity from a cited span. Preserve valid claims exactly, including their span IDs. Keep separate developments separate. Do not invent evidence."
             # Only fixed diagnostic codes are sent back, not rejected raw content.
@@ -214,6 +216,18 @@ def research_facts(company,segment,records,start,end,config,ask=complete):
             review={"stage":"fact_review","evidence_id":eid,"issues":issues,"reviewed_claims":len(claims),"accepted_claims":len(accepted),"rejected_claim_count":len(rejected),"accepted_claim_ids":[c["claim_id"] for c in accepted],"rejected_claims":rejected}
             diagnostics.append(review)
             finding=synthesize(record,accepted,spans)
+            if finding:
+                facts=" ".join(c["text"] for c in accepted if c["kind"]!="potential_value")
+                if engineering and not engineering_relevant(facts):
+                    review["issues"].append("engineering_finding_out_of_scope")
+                    finding=None
+                else:
+                    finding["technology_topics"]=technology_topics(facts)
+                    finding["intelligence_type"]="engineering" if engineering else "product"
+                    if engineering:
+                        # Internal implementations are not commercial GA.
+                        finding["maturity"]="unknown"
+                        finding["field_claim_ids"]["maturity"]=[]
             review["synthesized"]=bool(finding)
             if finding: findings.append({**finding,"company":company,"segment":segment})
             else: review["issues"].append("missing_verified_product_or_change")

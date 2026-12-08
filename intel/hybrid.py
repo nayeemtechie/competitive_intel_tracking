@@ -19,6 +19,7 @@ from .report import write_reports
 from .structured import analyze_structured
 from .reviewer import review_finding
 from .facts import research_facts,claim_metrics
+from .engineering import ENGINEERING_SEGMENTS, source_policy, medium_scope, engineering_relevant
 from .discovery import clean_url, rank_links, article_links, article_score, search_prompt, article_key, irrelevant
 from .evidence import extract_records, validate_reference, ANALYZE_IDS
 
@@ -50,25 +51,28 @@ def parse_feed(xml,base,hosts):
         rows.append({"url":url,"label":title[:180]})
     return rows[:20]
 
-def retrieve(collector,url,hosts):
+def retrieve(collector,url,hosts,publications=None):
+    policy=lambda u: trusted(u,hosts) and medium_scope(u,publications)
+    if not policy(url): raise PermissionError("Unapproved source publication")
     if not trusted(url,hosts): raise PermissionError("Unapproved source host")
     collector._allowed(url)
-    with collector._open(url,{"Accept":"text/html, application/rss+xml, application/atom+xml, application/xml, text/xml"}) as response:
+    with collector._open(url,{"Accept":"text/html, application/rss+xml, application/atom+xml, application/xml, text/xml"},url_policy=policy) as response:
         final=response.geturl()
-        if not trusted(final,hosts): raise PermissionError("Unapproved final host")
+        if not policy(final): raise PermissionError("Unapproved final source")
         typ=response.headers.get_content_type()
         # Bounded larger limit for documentation pages; never truncate into evidence silently.
         raw=response.read(8_000_001)
         if len(raw)>8_000_000: raise ValueError("Response exceeds collection limit")
         body=raw.decode(response.headers.get_content_charset() or "utf-8",errors="replace")
     if typ in ("application/rss+xml","application/atom+xml","application/xml","text/xml"):
-        return {"url":final,"text":"","links":parse_feed(body,final,hosts),"feeds":[]}
+        links=[x for x in parse_feed(body,final,hosts) if policy(x["url"])]
+        return {"url":final,"text":"","links":links,"feeds":[],"ingestion":"xml_feed"}
     if typ not in ("text/html","application/xhtml+xml"): raise ValueError("Unsupported content type")
     text=normalize_html(body)
     if len(text)<80: raise ValueError("Insufficient extracted content")
     parser=FeedLinks(); parser.feed(body)
-    feeds=[urljoin(final,x) for x in parser.urls if trusted(urljoin(final,x),hosts)]
-    return {"url":final,"text":text[:24000],"links":rank_links(article_links(body,final,hosts)+eligible_links(body,final),hosts)[:80],"feeds":feeds[:2],"evidence":extract_records(final,body)}
+    feeds=[urljoin(final,x) for x in parser.urls if policy(urljoin(final,x))]
+    return {"url":final,"text":text[:24000],"links":[x for x in rank_links(article_links(body,final,hosts)+eligible_links(body,final),hosts) if policy(x["url"])][:80],"feeds":feeds[:2],"evidence":extract_records(final,body),"ingestion":"html"}
 
 def search_payload(model,prompt):
     # Minimal documented Responses request. Exact host validation is enforced locally.
@@ -98,8 +102,12 @@ def discover(vendor,start,end,hosts,cfg,usage):
     key=os.getenv("OPENAI_API_KEY")
     if not key: raise ValueError("Missing search provider key")
     if cfg.get("search_preflight",{}).get("status")=="failed": return []
+    scope=cfg.get("publication_scopes",[])
+    search_sites=hosts-{"medium.com"}
+    extra=(" Engineering implementations: AI/ML, search, recommendation, catalog, experimentation and commerce architecture. Exclude recruiting and unrelated corporate posts." if cfg.get("engineering") else "")
+    if scope: extra+=" Also search only these Medium publication paths: "+", ".join("site:medium.com/"+p for p in scope)+". Do not use other Medium pages."
     payload=search_payload(os.getenv("SEARCH_MODEL") or cfg["search_model"],
-        search_prompt(vendor,start,end,hosts,cfg.get("fallback_search",False)) + (" Exact feature to find: "+cfg["benchmark_feature"] if cfg.get("benchmark_feature") else ""))
+        search_prompt(vendor,start,end,search_sites,cfg.get("fallback_search",False)) + extra + (" Exact feature to find: "+cfg["benchmark_feature"] if cfg.get("benchmark_feature") else ""))
     data=request_json("https://api.openai.com/v1/responses",payload,{"Authorization":"Bearer "+key},90,usage,"search")
     urls=[]
     for o in data.get("output",[]):
@@ -111,23 +119,27 @@ def discover(vendor,start,end,hosts,cfg,usage):
     return rank_links([{"url":u,"label":"Search result"} for u in urls],hosts)[:8]
 
 def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=complete,fetch=retrieve,search=discover):
-    sources=[(s["segment"],s["url"],"registry") for s in vendor["sources"]]
+    sources=[(s["segment"],s["url"],"explicit_feed" if s.get("kind") in ("rss","atom") else "registry") for s in vendor["sources"]]
+    publications=source_policy(vendor)
+    engineering=vendor.get("source_type")=="engineering"
     sources += [(seg,url,"alternative") for seg,url in cfg["alternatives"].get(vendor["name"],[])]
     hosts={urlsplit(url).hostname for _,url,_ in sources}
     # Explicitly permit only independently configured hostnames; search hits are not trusted by default.
     health=[]; findings=[]; errors=[]; cache={}; article_cache={}
     def get(url,kind):
         url=clean_url(url)
-        if not url: return None
+        if not url or not trusted(url,hosts) or not medium_scope(url,publications): return None
         if url in cache: return cache[url]
         if kind in ("followup","article_fallback") and irrelevant(url): return None
         key=article_key(url)
         if kind in ("followup","article_fallback") and key in article_cache: return article_cache[key]
         try:
-            page=fetch(collector,url,hosts)
+            page=fetch(collector,url,hosts,publications=publications) if fetch is retrieve else fetch(collector,url,hosts)
+            if not trusted(page["url"],hosts) or not medium_scope(page["url"],publications): raise PermissionError("Unapproved final source")
+            if kind=="explicit_feed" and page.get("ingestion")!="xml_feed": raise ValueError("Configured feed did not return XML")
             cache[url]=page
             if kind in ("followup","article_fallback"): article_cache[key]=page
-            health.append({"company":vendor["name"],"url":url,"kind":kind,"status":"accessible","text_chars":len(page["text"]),"extracted_dates":sorted({r["published_at"] for r in page.get("evidence",[])}),"in_window_dates":sorted({r["published_at"] for r in page.get("evidence",[]) if str(start)<=r["published_at"]<=str(end)}),"date_origins":sorted({r["date_origin"] for r in page.get("evidence",[])})})
+            health.append({"company":vendor["name"],"url":url,"kind":kind,"status":"accessible","ingestion":page.get("ingestion","unknown"),"text_chars":len(page["text"]),"extracted_dates":sorted({r["published_at"] for r in page.get("evidence",[])}),"in_window_dates":sorted({r["published_at"] for r in page.get("evidence",[]) if str(start)<=r["published_at"]<=str(end)}),"date_origins":sorted({r["date_origin"] for r in page.get("evidence",[])})})
             return page
         except Exception as exc:
             detail={"company":vendor["name"],"url":url,"kind":kind,"status":"error",**diagnostic(exc,"source_fetch")}
@@ -136,19 +148,20 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
     def call(system,prompt):
         return decode(ask(system,json.dumps(prompt),config))
     try:
-        hits=search(vendor["name"],start,end,hosts,cfg,usage)
+        hits=search(vendor["name"],start,end,hosts,{**cfg,"engineering":engineering,"publication_scopes":sorted(publications)},usage)
         trace.append({"company":vendor["name"],"stage":"web_search","urls":[x["url"] for x in hits]})
     except Exception as exc:
         hits=[]; errors.append({"company":vendor["name"],**diagnostic(exc,"web_search"),**getattr(exc,"safe_detail",{})})
+    hits=[x for x in hits if trusted(x["url"],hosts) and medium_scope(x["url"],publications)]
     fallback_used=False
     def fallback():
         nonlocal fallback_used
         if fallback_used or cfg.get("max_search_calls_per_vendor",2)<2 or cfg.get("search_preflight",{}).get("status")!="ok": return []
         fallback_used=True
         try:
-            more=search(vendor["name"],start,end,hosts,{**cfg,"fallback_search":True},usage)
+            more=search(vendor["name"],start,end,hosts,{**cfg,"fallback_search":True,"engineering":engineering,"publication_scopes":sorted(publications)},usage)
             trace.append({"company":vendor["name"],"stage":"fallback_search","urls":[x["url"] for x in more]})
-            return more
+            return [x for x in more if trusted(x["url"],hosts) and medium_scope(x["url"],publications)]
         except Exception as exc:
             errors.append({"company":vendor["name"],**diagnostic(exc,"fallback_search"),**getattr(exc,"safe_detail",{})})
             return []
@@ -165,7 +178,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             for feed in page["feeds"]:
                 fp=get(feed,"rss")
                 if fp: links.extend(fp["links"])
-        links=rank_links(links,hosts)[:100]
+        links=[x for x in rank_links(links,hosts) if medium_scope(x["url"],publications)][:100]
         try:
             if links:
                 plan=call(RESEARCH,{"vendor":vendor["name"],"start":str(start),"end":str(end),"links":links})
@@ -192,6 +205,10 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             if not pages: continue
             records=list({r["evidence_id"]:r for p in pages for r in p.get("evidence",[])
                           if str(start)<=r["published_at"]<=str(end)}.values())[:50]
+            if engineering:
+                before=len(records)
+                records=[r for r in records if engineering_relevant(r["text"])]
+                trace.append({"company":vendor["name"],"segment":seg,"stage":"engineering_relevance","considered":before,"retained":len(records)})
             trace.append({"company":vendor["name"],"segment":seg,"stage":"evidence","records":records})
             if not records: continue
             verified,events=research_facts(vendor["name"],seg,records,start,end,config,ask)
@@ -225,7 +242,7 @@ def main():
         print(vendor["name"],len(f),"findings",len(e),"errors",flush=True)
     unique={}
     for f in findings:
-        key=(f["company"],f["published_at"],re.sub(r"[^a-z0-9]","",f["title"].lower()))
+        key=(f["company"],f["segment"],f["published_at"],f["evidence_id"],re.sub(r"[^a-z0-9]","",f["title"].lower()),tuple(sorted(c["claim_id"] for c in f.get("verified_claims",[]) if c["kind"]=="change")))
         unique.setdefault(key,f)
     findings=list(unique.values())
     state="partial" if errors else "complete"

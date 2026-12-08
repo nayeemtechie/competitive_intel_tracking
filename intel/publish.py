@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from datetime import date
 from urllib.parse import urlsplit
+from .engineering import medium_scope, source_policy
 
 ROOT=Path(__file__).resolve().parents[1]
 def main():
@@ -29,10 +30,15 @@ def main():
         url=urlsplit(item["source_url"])
         if url.scheme!="https" or not url.hostname or url.username or url.password:
             p.error("Invalid evidence URL")
+        if not medium_scope(item["source_url"],source_policy(vendors[company])):
+            p.error("Source outside configured publication scope")
         if not start<=date.fromisoformat(item["published_at"])<=end:
             p.error("Article outside digest window")
         keys=("company","segment","title","summary","architecture","owner_value","maturity","published_at","source_url","status")
-        public.append({k:item[k] for k in keys})
+        row={k:item[k] for k in keys}
+        if item.get("technology_topics"): row["technology_topics"]=item["technology_topics"]
+        if item.get("intelligence_type"): row["intelligence_type"]=item["intelligence_type"]
+        public.append(row)
     path=ROOT/"site/updates.json"
     old=json.loads(path.read_text())
     merged={(x["company"],x["title"],x["published_at"]):x for x in old}
