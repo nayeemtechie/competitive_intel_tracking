@@ -98,27 +98,89 @@ def claim_metrics(events):
             counts["exclusion_reviews"]+=1
         elif e.get("stage")=="development_metrics":
             for k in ("raw_findings","unique_developments","consolidated_findings"): counts[k]+=e.get(k,0)
+        elif e.get("stage")=="review_integrity":
+            counts["review_attempts"]+=1
+            counts["review_repair_attempts"]+=int(e["attempt"]==2)
+            counts["review_recovered_decisions"]+=e.get("recovered_decisions",0)
+            counts["review_integrity_failures"]+=int(bool(e["issues"]))
+            counts["semantic_rejected_decisions"]+=len(e.get("semantic_rejected_claim_ids",[]))
+            if e["attempt"]==2: counts["review_unresolved_claims"]+=len(e.get("unresolved_claim_ids",[]))
         elif e.get("stage")=="fact_review":
             for k in ("reviewed_claims","accepted_claims","rejected_claim_count"):
                 counts[k]+=e.get(k,0)
             counts["synthesized_findings"]+=int(e.get("synthesized",False))
-    return {k:counts[k] for k in ("extraction_attempts","repair_attempts","proposed","proposed_claims","valid_claims","invalid_claims","invalid_groups","valid_items","reviewed_claims","accepted_claims","rejected_claim_count","synthesized_findings","raw_findings","unique_developments","consolidated_findings","evidence_records_sent","repair_evidence_records_sent","repair_evidence_span_chars_sent","expected_records","resolved_records","unresolved_records","verified_finding_records","verified_exclusion_records","recovered_records","exclusion_reviews")}
+    return {k:counts[k] for k in ("extraction_attempts","repair_attempts","proposed","proposed_claims","valid_claims","invalid_claims","invalid_groups","valid_items","reviewed_claims","accepted_claims","rejected_claim_count","synthesized_findings","raw_findings","unique_developments","consolidated_findings","evidence_records_sent","repair_evidence_records_sent","repair_evidence_span_chars_sent","expected_records","resolved_records","unresolved_records","verified_finding_records","verified_exclusion_records","recovered_records","exclusion_reviews","review_attempts","review_repair_attempts","review_recovered_decisions","review_integrity_failures","semantic_rejected_decisions","review_unresolved_claims")}
 
-def review_claims(claims,record,spans,config,ask):
-    payload={"product":next(c["text"] for c in claims if c["kind"]=="product"),"published_at":record["published_at"],"claims":claims,
-             "evidence_spans":[{"id":x,"text":spans[x]["text"]} for x in sorted({x for c in claims for x in c["span_ids"]})]}
-    raw=parse(ask(REVIEW,json.dumps(payload),{**config,"response_schema":REVIEW_SCHEMA,"usage_kind":"fact_review"}))
-    if not isinstance(raw,dict) or set(raw)!={"decisions"} or not isinstance(raw["decisions"],list): return [],["invalid_review_envelope"]
-    known={c["claim_id"] for c in claims}; decisions={}; issues=[]
-    for d in raw["decisions"]:
-        if not isinstance(d,dict) or set(d)!={"claim_id","accepted","reason"} or not isinstance(d["claim_id"],str) or type(d["accepted"]) is not bool or d["reason"] not in REASONS:
-            issues.append("invalid_review_decision");continue
-        cid=d["claim_id"]
-        if cid not in known: issues.append("unknown_claim_id");continue
-        if cid in decisions: issues.append("duplicate_claim_id");continue
-        decisions[cid]=d["accepted"] and d["reason"]=="supported"
-    if issues: return [],sorted(set(issues))
-    return [c for c in claims if decisions.get(c["claim_id"],False)],["claim_not_accepted" for c in claims if not decisions.get(c["claim_id"],False)]
+def review_claims(claims,record,spans,config,ask,review_events=None):
+    # Stable request-local aliases; never expose long IDs as decision targets.
+    aliases={f"C{i:02d}":c for i,c in enumerate(claims,1)}
+    resolved={}; events=[]; issues=[]; pending=list(aliases)
+    for attempt in (1,2):
+        if not pending: break
+        allowed=set(pending)
+        payload={"product":next(c["text"] for c in claims if c["kind"]=="product"),"published_at":record["published_at"],
+                 "claims":[{**aliases[k],"claim_id":k} for k in pending],
+                 "evidence_spans":[{"id":x,"text":spans[x]["text"]} for x in sorted({x for k in pending for x in aliases[k]["span_ids"]})]}
+        schema=obj({"decisions":arr(obj({"claim_id":{"type":"string","enum":pending[:]},"accepted":{"type":"boolean"},"reason":{"type":"string","enum":list(REASONS)}}))})
+        kind="fact_review" if attempt==1 else "fact_review_repair"
+        prompt=REVIEW+"\nUse only the short claim_id values supplied in this request. Return exactly one decision for each. Do not decide claims absent from the request."
+        if attempt==2: prompt+="\nPrevious response contained integrity defects. Decide only these unresolved claims; do not revisit other decisions."
+        usage=config.get("usage_log")
+        before=len(usage) if isinstance(usage,list) else 0
+        error=False
+        try: raw=parse(ask(prompt,json.dumps(payload),{**config,"response_schema":schema,"usage_kind":kind}))
+        except Exception:
+            raw=None;error=True
+        codes=[]; decisions={}; duplicates=set(); malformed=set(); negative={}
+        shape={"type":type(raw).__name__,"has_decisions":isinstance(raw,dict) and "decisions" in raw,"field_count":len(raw) if isinstance(raw,dict) else None,"rows":[]}
+        if error: codes.append("review_request_failed")
+        elif not isinstance(raw,dict): codes.append("review_envelope_not_object")
+        elif set(raw)!={"decisions"}: codes.append("review_envelope_fields_invalid")
+        elif not isinstance(raw["decisions"],list): codes.append("review_decisions_not_array")
+        elif len(raw["decisions"])>max(64,len(pending)*4): codes.append("review_decision_count_invalid")
+        else:
+            shape["decision_count"]=len(raw["decisions"])
+            for d in raw["decisions"]:
+                cid=d.get("claim_id") if isinstance(d,dict) else None
+                known=isinstance(cid,str) and cid in allowed
+                valid=isinstance(d,dict) and set(d)=={"claim_id","accepted","reason"} and isinstance(cid,str) and type(d["accepted"]) is bool and isinstance(d["reason"],str) and d["reason"] in REASONS
+                # No arbitrary strings or provider output are persisted.
+                if len(shape["rows"])<32: shape["rows"].append({"type":type(d).__name__,"claim_id":cid if known else None,"id_status":"allowed" if known else "unknown_or_invalid","accepted":d.get("accepted") if isinstance(d,dict) and type(d.get("accepted")) is bool else None,"reason":d.get("reason") if valid else None,"valid":valid})
+                if not valid:
+                    codes.append("invalid_review_decision")
+                    if known: malformed.add(cid)
+                    continue
+                if not known:
+                    codes.append("unknown_claim_id");continue
+                if not d["accepted"] or d["reason"]!="supported":
+                    negative[cid]=d["reason"]
+                if cid in decisions:
+                    duplicates.add(cid);codes.append("duplicate_claim_id")
+                else: decisions[cid]=d
+            # Any explicit well-formed negative decision is binding, even
+            # if another row for that ID is duplicated or contradictory.
+            for cid,reason in negative.items(): resolved[cid]=(False,reason)
+            # Trust only unique, well-formed decisions for known IDs.
+            for cid,d in decisions.items():
+                if cid not in duplicates and cid not in malformed and cid not in resolved:
+                    resolved[cid]=(True,d["reason"])
+        missing=[k for k in pending if k not in resolved]
+        if missing: codes.append("missing_claim_decision")
+        # A malformed envelope has no trustworthy decisions. Unknown extra
+        # rows never grant acceptance; valid unique known rows remain usable.
+        entry={"stage":"review_integrity","evidence_id":record["evidence_id"],"attempt":attempt,"issues":sorted(set(codes)),"requested_claim_ids":[aliases[k]["claim_id"] for k in pending],"resolved_claim_ids":[aliases[k]["claim_id"] for k in pending if k in resolved],"unresolved_claim_ids":[aliases[k]["claim_id"] for k in missing],"semantic_rejected_claim_ids":[aliases[k]["claim_id"] for k in pending if k in resolved and not resolved[k][0]],"recovered_decisions":sum(k in resolved for k in pending) if attempt==2 else 0}
+        if codes: entry["response_structure"]=shape
+        if isinstance(usage,list):
+            entry["usage_entries"]=len(usage)-before
+        events.append(entry)
+        issues.extend(codes);pending=missing
+    if review_events is not None: review_events.extend(events)
+    # Keep historical integrity issues in the per-attempt diagnostics.
+    final_issues=sorted(set(issues)) if pending else []
+    if pending: final_issues.append("review_integrity_unresolved")
+    final_issues.extend("claim_not_accepted" for k in aliases if k in resolved and not resolved[k][0])
+    return [c for k,c in aliases.items() if resolved.get(k,(False,None))[0]],final_issues
+
 
 def synthesize(record,claims,spans):
     product=[c for c in claims if c["kind"]=="product"]
@@ -306,7 +368,7 @@ def research_facts(company,segment,records,start,end,config,ask=complete):
         for eid,claims in groups:
             record=records[eid];spans=maps[eid]
             try:
-                accepted,issues=review_claims(claims,record,spans,config,ask)
+                accepted,issues=review_claims(claims,record,spans,config,ask,diagnostics)
             except Exception:
                 if not engineering: raise
                 accepted,issues=[],["fact_review_request_failed"]
