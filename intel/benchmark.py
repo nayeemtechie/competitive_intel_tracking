@@ -62,7 +62,7 @@ def main():
     vendors={v["name"]:v for v in json.loads((ROOT/"site/vendors.json").read_text())}
     cfg=json.loads((ROOT/"config/research.json").read_text());config=settings()
     usage=[];config["usage_log"]=usage
-    cfg["search_preflight"]={"status":"not_required"} if args.mode=="direct" else search_preflight(cfg,usage)
+    cfg["search_preflight"]={"status":"not_required"} if args.mode=="direct" else {"status":"deferred","reason":"provider_validated_on_first_real_search"}
     rows=[];trace=[];rejected=[]
     for case in cases:
         end=date.fromisoformat(case["date"]);start=end-timedelta(days=6)
