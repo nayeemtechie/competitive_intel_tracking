@@ -140,7 +140,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         search_calls+=1
         return search(vendor["name"],start,end,hosts,options,usage)
     def finish():
-        trace.append({"company":vendor["name"],"stage":"discovery_metrics","issues":[],"search_calls":search_calls,"planning_calls":planning_calls,"retrieval_attempts":len(health),"accessible_sources":sum(x["status"]=="accessible" for x in health),"source_errors":len(errors),"usage_entries":len(usage)-usage_start,"tokens":sum(x.get("total_tokens",0) or 0 for x in usage[usage_start:])})
+        trace.append({"company":vendor["name"],"stage":"discovery_metrics","issues":[],"search_calls":search_calls,"planning_calls":planning_calls,"retrieval_attempts":len(health),"accessible_sources":sum(x["status"]=="accessible" for x in health),"source_errors":len(errors),"usage_entries":len(usage)-usage_start,"tokens":sum((x.get("usage") or {}).get("total_tokens") or ((x.get("usage") or {}).get("input_tokens",0) or 0)+((x.get("usage") or {}).get("output_tokens",0) or 0) for x in usage[usage_start:])})
         return findings,health,errors
     def get(url,kind):
         url=clean_url(url)
@@ -244,15 +244,17 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
     except Exception as exc:
         hits=[]; errors.append({"company":vendor["name"],**diagnostic(exc,"web_search"),**getattr(exc,"safe_detail",{})})
     hits=[x for x in hits if trusted(x["url"],hosts) and medium_scope(x["url"],publications)]
-    fallback_used=False
+    fallback_used=False; fallback_hits=[]
     def fallback():
-        nonlocal fallback_used
-        if fallback_used or cfg.get("max_search_calls_per_vendor",2)<2 or cfg.get("search_preflight",{}).get("status")=="failed": return []
+        nonlocal fallback_used,fallback_hits
+        if fallback_used: return fallback_hits
+        if cfg.get("max_search_calls_per_vendor",2)<2 or cfg.get("search_preflight",{}).get("status")=="failed": return []
         fallback_used=True
         try:
             more=search_once({**cfg,"fallback_search":True,"engineering":engineering,"publication_scopes":sorted(publications)})
             trace.append({"company":vendor["name"],"stage":"fallback_search","urls":[x["url"] for x in more]})
-            return [x for x in more if trusted(x["url"],hosts) and medium_scope(x["url"],publications)]
+            fallback_hits=[x for x in more if trusted(x["url"],hosts) and medium_scope(x["url"],publications)]
+            return fallback_hits
         except Exception as exc:
             errors.append({"company":vendor["name"],**diagnostic(exc,"fallback_search"),**getattr(exc,"safe_detail",{})})
             return []
@@ -278,14 +280,14 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                     plan=call(RESEARCH,{"vendor":vendor["name"],"start":str(start),"end":str(end),"links":links[:30]})
                 ids=plan.get("followups",[]) if isinstance(plan,dict) else []
                 if not isinstance(ids,list): ids=[]
-                selected=list(dict.fromkeys(i for i in ids if type(i) is int and 0<=i<min(len(links),30)))[:cfg["max_pages_per_source"]]
+                selected=list(dict.fromkeys(i for i in ids if type(i) is int and 0<=i<min(len(links),30)))[:max(0,int(cfg.get("max_pages_per_source",4)))]
                 # Search hits are independent fallback candidates even when planner chooses none.
                 chosen=ranked(hits+[links[i] for i in selected]+links[:8])
                 for entry in chosen[:8]:
                     page=get(entry["url"],"followup")
                     if page and page["text"]: pages.append(page)
                 trace.append({"company":vendor["name"],"segment":seg,"stage":"planning","selected":[links[i]["url"] for i in selected]})
-            pages=list({x["url"]:x for x in pages}.values())[:12]
+            pages=list({x["url"]:x for x in pages}.values())
             def has_dated(p):
                 return any(str(start)<=r["published_at"]<=str(end) for r in p.get("evidence",[]))
             if not any(has_dated(p) for p in pages):
@@ -293,7 +295,10 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                 fallback_candidates=ranked(more+[x for p in pages for x in p.get("links",[])])
                 fallback_count=0
                 for entry in fallback_candidates:
-                    if entry["url"] in cache: continue
+                    if entry["url"] in cache:
+                        cached=cache[entry["url"]]
+                        if cached and cached.get("text") and all(p["url"]!=cached["url"] for p in pages): pages.append(cached)
+                        continue
                     if fallback_count>=max(0,int(cfg.get("max_fallback_candidates",8))): break
                     fallback_count+=1
                     page=get(entry["url"],"article_fallback")
