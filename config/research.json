@@ -177,5 +177,8 @@
         "https://docs.monetate.com/docs/release-notes"
       ]
     ]
-  }
+  },
+  "max_planning_calls_per_vendor": 0,
+  "max_fallback_candidates": 8,
+  "search_context_size": "low"
 }

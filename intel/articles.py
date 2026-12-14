@@ -121,6 +121,7 @@ def article_records(url,html):
         diag["page_type"]="listing";diag["issues"].append("listing_url");return [],diag
     p=ArticleHTML();p.feed(html)
     if any(not same_article(url,urljoin(url,c)) for c in p.canon if c):
+        diag["canonical_conflict_count"]=sum(bool(c and not same_article(url,urljoin(url,c))) for c in p.canon)
         diag["issues"].append("canonical_identity_conflict");return [],diag
     nodes=[n for x in p.ld for n in ld_nodes(x)]
     matched=[]; unidentified=[]; primary_collection=0; secondary_collection=0; foreign_articles=0
@@ -153,8 +154,14 @@ def article_records(url,html):
     candidates_regions=[]
     for region in p.regions:
         body,prose=region_info(region)
-        if len(body)<240 or prose<200: continue
-        if region["kind"]=="main" and (p.article_count or not (matched or "article" in p.og and p.canon)): continue
+        if len(body)<240: continue
+        # Some article renderers use divs rather than paragraph tags. Only
+        # permit substantive lines inside a uniquely identified article body.
+        if prose<200 and region["kind"] in ("article","explicit_body") and p.article_count==1 and p.canon and (matched or "article" in p.og):
+            long_lines=[line for line in body.splitlines() if len(line)>=100 and len(line.split())>=15]
+            if len(long_lines)>=3: prose=sum(map(len,long_lines))
+        if prose<200: continue
+        if region["kind"]=="main" and (p.article_count or not (matched or "article" in p.og and p.canon or p.canon and p.meta and len(headings)==1)): continue
         owned=[t for owner,t in headings if owner==region["owner"]]
         if len(owned)==1: title=owned[0]
         elif len(headings)==1: title=headings[0][1]
@@ -163,7 +170,7 @@ def article_records(url,html):
         if title and names and not any(title.casefold()==n.casefold() for n in names): continue
         if not title and len(set(names))==1: title=names[0]
         if not title: continue
-        if not (matched or p.canon and (region["kind"]=="explicit_body" or region["kind"]=="article" or "article" in p.og)):
+        if not (matched or p.canon and (region["kind"]=="explicit_body" or region["kind"]=="article" or "article" in p.og or region["kind"]=="main" and p.meta and len(headings)==1)):
             continue
         candidates_regions.append((region,body,prose,title))
     # Prefer a specific isolated body over its own containing article.
