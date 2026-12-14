@@ -28,8 +28,10 @@ def reply(payload,kinds):
     return {"decisions":[{"id":x["id"],"kind":kinds[x["title"]],"claim":x["changes"][0]["id"],"span":x["changes"][0]["span_ids"][0],"quote":next(s["text"] for s in x["spans"] if s["id"]==x["changes"][0]["span_ids"][0])} for x in rows]}
 class QualificationTests(unittest.TestCase):
     def test_actual_non_events_without_vendor_exclusions(self):
-        def ask(*a): self.fail("clear non-events need no additional API request")
+        calls=[]
+        def ask(*a): calls.append(a);return "{}"
         f,h,e=qualify([INS,MO,ALG,KAM,REZ],{},ask)
+        self.assertEqual(calls,[],"clear non-events need no additional API request")
         self.assertFalse(f);self.assertEqual(len(h),5)
         self.assertEqual({x["qualification"]["kind"] for x in h},{"educational","marketing","operational_statistics"})
         self.assertEqual(h[0]["finding"],INS)
