@@ -318,6 +318,13 @@ def research_facts(company,segment,records,start,end,config,ask=complete):
                 eid=group["evidence_id"];record=records[eid];spans=maps[eid];claims=[];bad=False;group_issues=[]; rejected_context=[]
                 for c in group["claims"]:
                     valid,reason=check_claim(c,record,spans)
+                    # Repair only the citation for an exact literal engineering
+                    # method name; never rewrite it or borrow foreign evidence.
+                    if engineering and reason=="claim_product_not_in_cited_span" and isinstance(c,dict) and c.get("kind")=="product":
+                        literal=[sid for sid in spans if check_claim({**c,"span_ids":[sid]},record,spans)[0]]
+                        if len(literal)==1:
+                            valid,reason=check_claim({**c,"span_ids":literal},record,spans)
+                            if valid: event.setdefault("literal_identity_references_repaired",0);event["literal_identity_references_repaired"]+=1
                     if valid: claims.append(valid);event["valid_claims"]+=1
                     else:
                         if engineering: record_defects.add(eid)

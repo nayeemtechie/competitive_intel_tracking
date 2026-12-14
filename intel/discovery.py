@@ -79,3 +79,37 @@ def dedup_articles(rows):
         if old is None or (LOCALE.match(urlsplit(old["url"]).path) and not LOCALE.match(urlsplit(row["url"]).path)):
             out[key]=row
     return list(out.values())
+
+def window_rank(rows,hosts,start,end,feature=None):
+    """Rank hints, never promote URL/label dates into evidence."""
+    def words(s): return set(re.findall(r"[a-z0-9]+",s.casefold()))
+    target=words(feature or "")-{"the","a","an","and","of","for"}
+    def priority(row):
+        url=row["url"]; path=urlsplit(url).path; label=row.get("label","")
+        hint=row.get("published_at")
+        dated=2 if hint and str(start)<=hint<=str(end) else -2 if hint else 0
+        years=set(re.findall(r"(?<!\d)(20\d{2})(?!\d)",path))
+        year=1 if years&{str(start)[:4],str(end)[:4]} else -1 if years else 0
+        exact=len(target&words(path+" "+label))
+        generic=-1 if re.search(r"/(?:solutions|category|tag|author|page)/",path,re.I) else 0
+        return (dated,year,generic,exact,article_score(url,label))
+    candidates={}
+    for row in rows:
+        url=clean_url(row.get("url",""))
+        if not url or urlsplit(url).hostname not in hosts or irrelevant(url): continue
+        candidate={**row,"url":url,"label":row.get("label","")}
+        key=article_key(url)
+        if key not in candidates or priority(candidate)>priority(candidates[key]):
+            candidates[key]=candidate
+    return sorted(candidates.values(),key=lambda x:(tuple(-n for n in priority(x)),x["url"]))
+
+def discovery_prompt(vendor,start,end,hosts,feature=None,fallback=False,engineering=False):
+    base=search_prompt(vendor,start,end,hosts,fallback)
+    focus=(" AI/ML systems, retrieval, recommendations, technical experiments and commerce architecture." if engineering else
+           " Search and product discovery, semantic retrieval, recommendations, personalization, experimentation, APIs and product releases.")
+    if feature:
+        focus+=f' Search the exact phrase "{feature}" combined with vendor name, publication year and date window. Prefer original launch announcement over evergreen solution pages. If exact phrase fails, try its meaningful terms.'
+    else:
+        focus+=" Search category terms with the vendor and publication window; do not assume any specific feature name."
+    if fallback: focus+=" Try alternate release-note and announcement query terms; prioritize individual dated entries over broad listing pages."
+    return base+focus
