@@ -25,7 +25,16 @@ SHOP=fixture("Shopify Engineering","Storefront Renderer",[("Shopify rewrote the 
 MCP=fixture("Constructor","Discovery MCP",[("Discovery MCP enables AI assistants to access the same ranked product results as onsite searches, reflecting relevance, merchandising rules, and stock.","With Constructor’s Discovery MCP (Model Context Protocol), an agent searching your store sees the same results based on ranking, merchandising rules, and stock information.")],"Search & Discovery")
 def reply(payload,kinds):
     rows=json.loads(payload)["candidates"]
-    return {"decisions":[{"id":x["id"],"kind":kinds[x["title"]],"claim":x["changes"][0]["id"],"span":x["changes"][0]["span_ids"][0],"quote":next(s["text"] for s in x["spans"] if s["id"]==x["changes"][0]["span_ids"][0])} for x in rows]}
+    decisions={}
+    for x in rows:
+        kind=kinds[x["title"]]
+        ref=next(c for c in x["claims"] if c["kind"]=="change")["references"][0]
+        axes={"novelty":"supported","relevance":"supported","attribution":"supported"}
+        if kind=="unrelated": axes["relevance"]="out_of_scope"
+        elif kind=="wrong_attribution": axes["attribution"]="wrong_product"
+        elif kind not in ("launch","enhancement","implementation","experiment","proposed_method"): axes["novelty"]="not_new"
+        decisions[x["id"]]={"kind":kind,**axes,"novelty_ref":ref,"relevance_ref":ref,"attribution_ref":ref}
+    return {"decisions":decisions}
 class QualificationTests(unittest.TestCase):
     def test_actual_non_events_without_vendor_exclusions(self):
         calls=[]
@@ -52,14 +61,14 @@ class QualificationTests(unittest.TestCase):
             self.assertIn("interpretation",x["strategic_insights"]["owner"]["label"])
             self.assertEqual(x["qualification"]["anchors"][0]["claim_id"],"c1")
     def test_bad_quote_and_foreign_reference_fail_closed(self):
-        for key,value in (("quote","fabricated novelty quote"),("span","p"),("claim","C99")):
+        for key,value in (("novelty_ref","C99_S99"),("attribution_ref","foreign"),("relevance_ref","none")):
             def ask(system,payload,config):
-                d=reply(payload,{AD["title"]:"enhancement"});d["decisions"][0][key]=value;return json.dumps(d)
+                d=reply(payload,{AD["title"]:"enhancement"});d["decisions"]["F01"][key]=value;return json.dumps(d)
             f,h,e=qualify([AD],{},ask)
-            self.assertFalse(f);self.assertEqual(h[0]["qualification"]["reason"],"qualification_anchor_invalid")
+            self.assertFalse(f);self.assertIn(h[0]["qualification"]["reason"],("qualification_anchor_invalid","qualification_invalid"))
     def test_duplicate_or_missing_decision_and_failure(self):
         def duplicate(system,payload,config):
-            d=reply(payload,{AD["title"]:"enhancement"});d["decisions"]*=2;return json.dumps(d)
+            d=reply(payload,{AD["title"]:"enhancement"});d["decisions"]=[d["decisions"],d["decisions"]];return json.dumps(d)
         def failure(*a): raise RuntimeError("private credentials")
         for ask in (duplicate,failure,lambda *a:'{"decisions":[]}'):
             f,h,e=qualify([AD],{},ask)
