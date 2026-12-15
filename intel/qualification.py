@@ -6,7 +6,7 @@ rejected candidates remain private, with all original claims and provenance.
 import json
 import re
 from collections import Counter
-from .facts import obj,arr,parse
+from .facts import obj
 from .engineering import technology_topics, ENGINEERING_SEGMENTS
 from .llm import complete
 
@@ -35,6 +35,26 @@ def obvious_negative(f):
     if all(re.search(r"\b(?:requires data to be|are KPIs|are defined|enable teams to pause)\b",c["text"],re.I) for c in cs) and not re.search(r"\b(?:we launched|we introduced|now supports|this release|we implemented)\b",support,re.I):
         return "educational"
     return None
+
+def parse_qualification(raw):
+    """Reject duplicate JSON keys, including duplicate candidate decisions.
+    Preserve valid siblings when a candidate contains repeated fields.
+    """
+    if not isinstance(raw,str): return None
+    raw=raw.strip()
+    if raw.startswith("\x60\x60\x60"):
+        lines=raw.splitlines()
+        if len(lines)<3 or lines[-1].strip()!="\x60\x60\x60": return None
+        raw="\n".join(lines[1:-1])
+    def unique(pairs):
+        out={}; repeated=set()
+        for k,v in pairs:
+            if k in out: repeated.add(k)
+            out[k]=v
+        for k in repeated: out[k]=None
+        return out
+    try: return json.loads(raw,object_pairs_hook=unique)
+    except (ValueError,TypeError,RecursionError): return None
 
 def qualify(findings,config,ask=complete):
     accepted=[]; held=[]; events=[]
@@ -65,7 +85,7 @@ def qualify(findings,config,ask=complete):
                     refs=[]
                     for sid in c["span_ids"]:
                         if sid not in short: continue
-                        ref=alias+"_"+short[sid]
+                        ref=k+"_"+alias+"_"+short[sid]
                         pairs[ref]=(c,spans[sid])
                         refs.append(ref)
                     cs.append({"id":alias,"kind":c["kind"],"text":c["text"],"references":refs})
@@ -85,10 +105,10 @@ def qualify(findings,config,ask=complete):
                     "relevance_ref":enum(["none"]+list(maps[k])),
                     "attribution_ref":enum(["none"]+list(maps[k]))
                 }) for k in pending})})
-                system=PROMPT+"\nEach candidate has an ID Fxx, claim aliases Cxx and span aliases Sxx. A reference Cxx_Sxx is an allowed pair. Return decisions as an object keyed by the supplied candidate IDs. Select references, not copied quotations. A positive result requires novelty, relevance and attribution all supported with valid evidence references. For negative or uncertain axes use none if no supporting reference exists. Assess every change, including versioned SDK, maintenance and security changes; these are legitimate enhancements when documented. Do not require a marketing launch. An article date is not a launch date."
+                system=PROMPT+"\nEach candidate has an ID Fxx, claim aliases Cxx and span aliases Sxx. A reference Fxx_Cxx_Sxx is an allowed candidate-scoped pair. Return decisions as an object keyed by the supplied candidate IDs. Select references, not copied quotations. A positive result requires novelty, relevance and attribution all supported with valid evidence references. For negative or uncertain axes use none if no supporting reference exists. Assess every change, including versioned SDK, maintenance and security changes; these are legitimate enhancements when documented. Do not require a marketing launch. An article date is not a launch date."
                 if attempt==2: system+="\nCorrect only the unresolved decisions in this request. Do not revisit prior decisions."
                 error=False
-                try: raw=parse(ask(system,json.dumps({"candidates":[payload[k] for k in pending]}),{**config,"response_schema":schema,"usage_kind":"development_qualification" if attempt==1 else "development_qualification_repair"}))
+                try: raw=parse_qualification(ask(system,json.dumps({"candidates":[payload[k] for k in pending]}),{**config,"response_schema":schema,"usage_kind":"development_qualification" if attempt==1 else "development_qualification_repair"}))
                 except Exception: raw=None;error=True
                 ds=raw.get("decisions") if isinstance(raw,dict) and set(raw)=={"decisions"} else None
                 shape={"type":type(raw).__name__,"decisions_type":type(ds).__name__,"unknown_keys":0,"rows":[]}
@@ -100,7 +120,8 @@ def qualify(findings,config,ask=complete):
                     fields=schema["properties"]["decisions"]["properties"][k]["properties"]
                     valid=isinstance(d,dict) and set(d)==set(fields) and all(isinstance(d[x],str) and d[x] in spec["enum"] for x,spec in fields.items())
                     shape["rows"].append({"id":k,"type":type(d).__name__,"valid":valid,"field_count":len(d) if isinstance(d,dict) else None,
-                        "axes":{x:d[x] for x in ("novelty","relevance","attribution") if isinstance(d,dict) and isinstance(d.get(x),str) and d[x] in fields[x]["enum"]}})
+                        "axes":{x:d[x] for x in ("novelty","relevance","attribution") if isinstance(d,dict) and isinstance(d.get(x),str) and d[x] in fields[x]["enum"]},
+                        "references":{x:(d[x] if isinstance(d.get(x),str) and d[x] in fields[x]["enum"] else "invalid") for x in ("novelty_ref","relevance_ref","attribution_ref") if isinstance(d,dict)}})
                     reason=None
                     if not valid: reason="qualification_missing_or_duplicate" if d is None else "qualification_invalid"
                     else:
@@ -141,7 +162,7 @@ def qualify(findings,config,ask=complete):
                     hold(f,kind,reason,anchors)
                     held[-1]["qualification"]["axes"]=axes
                     continue
-                f={**f,"qualification":{"status":"qualified","kind":kind,"anchors":anchors,"axes":axes}}
+                f={**f,"status":"draft","qualification":{"status":"qualified","kind":kind,"anchors":anchors,"axes":axes}}
                 facts=" ".join(c["text"] for c in f["verified_claims"] if c["kind"]!="potential_value")
                 f["technology_topics"]=technology_topics(facts)
                 c=next(c for c in f["verified_claims"] if c["claim_id"]==anchors[0]["claim_id"])

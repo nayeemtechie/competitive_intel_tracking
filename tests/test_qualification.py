@@ -84,3 +84,61 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(dups[0]["finding"]["verified_claims"],other["verified_claims"])
         self.assertEqual(out[0]["verified_claims"],AD["verified_claims"])
         self.assertEqual(out[0]["corroborating_sources"][0]["evidence_id"],"another")
+
+    def test_actual_sdk_and_cookie_recovery_preserves_valid_decision(self):
+        # Actual run 49556015112, artifact 16887789506. Reduced evidence,
+        # original literal change and span IDs; model responses simulated.
+        sdk=fixture("Bloomreach","native iOS SDK",[("Updates the native iOS SDK to version 5.2.0.","Updates the native iOS SDK to version 5.2.0.")])
+        flutter=fixture("Bloomreach","ExponeaSDK",[("Raises the minimum Flutter version to 3.44.0 and the minimum Dart SDK version to 3.12.0.","Raises the minimum Flutter version to 3.44.0 and the minimum Dart SDK version to 3.12.0.")])
+        sdk["development_id"]="d4366688792a8f430eb09c038"
+        flutter["development_id"]="dde8636fbe1441b999e994674"
+        for f,cid,sid in ((sdk,"c4bdf712c471cea06d1cf2e46","s7bf744c78aa67c29_03"),(flutter,"c96f30485674f38cb16376418","s4264cd7b91b43c7e_03")):
+            f["verified_claims"][1].update({"claim_id":cid,"span_ids":[sid]})
+            f["verified_evidence_spans"][1]["id"]=sid
+        calls=[]
+        def ask(system,payload,config):
+            ids=[x["id"] for x in json.loads(payload)["candidates"]]
+            calls.append(ids)
+            d=reply(payload,{"native iOS SDK":"enhancement","ExponeaSDK":"enhancement"})
+            schema=config["response_schema"]["properties"]["decisions"]["properties"]
+            if len(calls)==1:
+                # Attempt to borrow F01 reference for F02. F01 stays resolved.
+                d["decisions"]["F02"]["novelty_ref"]=d["decisions"]["F01"]["novelty_ref"]
+                self.assertNotIn(d["decisions"]["F02"]["novelty_ref"],schema["F02"]["properties"]["novelty_ref"]["enum"])
+            return json.dumps(d)
+        f,h,e=qualify([sdk,flutter],{},ask)
+        self.assertEqual(calls,[["F01","F02"],["F02"]])
+        self.assertEqual(len(f),2);self.assertFalse(h)
+        for x in f:
+            a=x["qualification"]["anchors"][0]
+            self.assertEqual(a["span_id"],x["verified_claims"][1]["span_ids"][0])
+            self.assertEqual(a["quote"],x["verified_evidence_spans"][1]["text"])
+        self.assertEqual(sum(x.get("recovered_decisions",0) for x in e),1)
+    def test_negative_frozen_and_duplicate_json_key(self):
+        cookie=fixture("Insider One","Cookies",[("Cookies are used on this website to personalize content and ads and to provide analytics about website usage.","Cookies are used on this website to personalize content and ads and to provide analytics about website usage.")])
+        other={**AD,"company":"Insider One","development_id":"other"}
+        calls=[]
+        def ask(system,payload,config):
+            calls.append([x["id"] for x in json.loads(payload)["candidates"]])
+            d=reply(payload,{"Cookies":"existing_capability",AD["title"]:"enhancement"})
+            if len(calls)==1:
+                a=json.dumps(d["decisions"]["F01"]);b=json.dumps(d["decisions"]["F02"])
+                return '{"decisions":{"F01":'+a+',"F02":'+b+',"F02":'+b+'}}'
+            return json.dumps(d)
+        f,h,e=qualify([cookie,other],{},ask)
+        self.assertEqual(calls,[["F01","F02"],["F02"]])
+        self.assertEqual(len(f),1);self.assertEqual(h[0]["finding"],cookie)
+        self.assertEqual(h[0]["qualification"]["axes"]["novelty"],"not_new")
+    def test_independent_axes_and_sanitized_errors(self):
+        calls=[]
+        def ask(system,payload,config):
+            calls.append(config["usage_kind"])
+            d=reply(payload,{AD["title"]:"enhancement"})
+            d["decisions"]["F01"]["attribution"]="uncertain"
+            d["decisions"]["F01"]["attribution_ref"]="SECRET arbitrary invalid reference"
+            return json.dumps(d)
+        f,h,e=qualify([AD],{},ask)
+        self.assertFalse(f)
+        self.assertEqual(calls,["development_qualification","development_qualification_repair"])
+        self.assertNotIn("SECRET",json.dumps(e))
+        self.assertEqual(quality_metrics(f,h,[])["unresolved"],1)
