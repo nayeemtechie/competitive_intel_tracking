@@ -260,7 +260,20 @@ def shared_change_evidence(a,b):
         if not cs or any(not c["span_ids"] or any(s not in spans for s in c["span_ids"]) for c in cs): return None
         return {tuple(sorted(spans[s] for s in c["span_ids"])) for c in cs}
     x,y=signatures(a),signatures(b)
-    return bool(x and y and x==y)
+    if not (x and y and x==y): return False
+    # Identical support does not guarantee identical claims: retain distinct
+    # assertions even when a single source paragraph documents both.
+    from .consolidation import tokens
+    def comparable(c,d):
+        u,v=tokens(c["text"]),tokens(d["text"])
+        return bool(u and v and len(u&v)>=4 and len(u&v)/len(u|v)>=0.40 and len(u&v)/max(len(u),len(v))>=0.55)
+    ac,bc=change_claims(a),change_claims(b)
+    # A strict subset of normalized words may represent an added detail, not
+    # a paraphrase. Block consolidation unless the wording is identical.
+    def equivalent(c,d):
+        u,v=tokens(c["text"]),tokens(d["text"])
+        return norm(c["text"])==norm(d["text"]) or (not (u<v or v<u) and comparable(c,d))
+    return all(any(equivalent(c,d) for d in bc) for c in ac) and all(any(equivalent(c,d) for c in ac) for d in bc)
 
 def consolidate_sources(findings):
     """Only exact same-vendor/product/date/change sets across different URLs.
