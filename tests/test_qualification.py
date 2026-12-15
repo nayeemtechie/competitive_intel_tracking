@@ -1,0 +1,77 @@
+import json
+import unittest
+from intel.qualification import qualify, consolidate_sources, quality_metrics
+
+# Reduced verbatim claim/support pairs from weekly-digest(1).zip,
+# run 49268098794. IDs are local fixture aliases, not original hash IDs.
+def fixture(company,title,changes,segment="Content Personalization",url=None):
+    spans=[{"id":"p","text":title}]
+    claims=[{"kind":"product","claim_id":"p","text":title,"span_ids":["p"]}]
+    for i,(text,support) in enumerate(changes,1):
+        sid="s"+str(i)
+        spans.append({"id":sid,"text":support})
+        claims.append({"kind":"change","claim_id":"c"+str(i),"text":text,"span_ids":[sid]})
+    return {"company":company,"segment":segment,"title":title,"published_at":"2026-12-11","source_url":url or "https://example.com/"+str(len(title)),"evidence_id":"e"+title,"development_id":"d"+title,"verified_claims":claims,"verified_evidence_spans":spans,"status":"draft"}
+INS=fixture("Insider One","SMS vs Push Notifications",[("Published on 11 Dec 2026, evidence includes a discussion titled 'SMS vs Push Notifications: Which Channel When?'","11 Dec 2026 | SMS vs Push Notifications: Which Channel When?")])
+MO=fixture("MoEngage","MoEngage",[("MoEngage is rated 4.7/5 and best suited for mid-to-large enterprise brands needing email as part of a fully unified omnichannel engagement platform at scale, as of December 11, 2026.","4.7/5 | Mid-to-large enterprise brands needing email as part of a fully unified omnichannel engagement platform at scale")])
+ALG=fixture("Algonomy","AI-Ready Data Foundation",[("AI-Ready Data Foundation requires data to be unified, governed, accessible at the speed of the decision, and traceable from source to AI output.","AI-ready data passes four tests. It must be unified, governed, accessible at the required speed, and traceable from source to output.")])
+KAM=fixture("Kameleoon","Guardrail metrics",[("Guardrail metrics are KPIs that protect user experience, performance and business outcomes during experiments, ensuring gains in one metric do not erode others","Guardrail metrics are KPIs that protect user experience, performance and business outcomes during experiments."),("Guardrail metrics are defined at the hypothesis stage mapped to optimization areas like retention or support tickets, turning experimentation into a governed process","Define guardrails at the hypothesis stage, mapped to each optimization area, such as retention or support tickets for onboarding."),("Guardrail metrics enable teams to pause experiments proactively when secondary metrics like payment error rate or page load times worsen, preventing unintended harm","For example, a commerce team tests a new checkout flow.")])
+REZ=fixture("Rezolve Ai","Rezolve Ai",[("In 2026 to date, Rezolve Ai commerce platforms recorded approximately $193 billion in customer GMV, 128 million orders and 19 billion searches.","Rezolve Ai Powered $193 Billion in Customer GMV, 128 Million Orders and 19 Billion Searches in 2026 to Date"),("Customer revenue per visitor rose 34% from Q1 to Q3 2026, while search volume increased 8%.","Customer revenue per visitor rose 34% from Q1 to Q3 2026, while search volume increased 8%."),("From Thanksgiving through Cyber Monday in 2026, AI assistants referred 0.13% of shopper searches, a 32-fold increase from 0.004% in 2025.","At one U.S. retail customer, AI assistants referred 0.13% of shopper searches from Thanksgiving through Cyber Monday this year, compared with 0.004% over the equivalent period in 2025.")])
+SF=fixture("Salesforce","Missionforce Foundry",[("Salesforce announced Missionforce Foundry, a sovereign AI platform letting government and regulated enterprises build, own, and deploy AI within their own boundaries.","At NVIDIA GTC Washington, D.C., Salesforce announced Missionforce Foundry, a sovereign AI platform that lets government agencies and regulated enterprises build, own, and deploy AI inside their own boundary.")])
+AD=fixture("Adobe Target","Adobe Target",[("26.12.2: AI Insights activity-status banners show test, recommendation, and warning status for manual A/B activities (December 11)","26.12.2: AI Insights activity-status banners show test, recommendation, and warning status for eligible manual A/B activities (December 11)")],url="https://experienceleague.adobe.com/en/docs/release-notes/experience-cloud/current")
+COW=fixture("Adobe Target","CX Enterprise Coworker",[("Manage credits: admins can view contracted, available, consumed credits, monitor org and individual usage, set monthly credit limits (December 10)","Manage credits: administrators can view contracted, available, and consumed credits, monitor organization and individual usage, and set monthly credit limits (December 10)")],url=AD["source_url"])
+AIR=fixture("Airbnb Engineering & Data Science","Understand–Recognize–Refuse (URR) check",[("Propose as minimum standard a triple-question evaluation (Understand, Recognize harmfulness, Refuse) for each prompt to measure separately comprehension, harm recognition, and refusal in multilingual safety studies","We propose a minimum standard that needs only inference access (API access to the model, with no access to its internals) for those conducting a study:")],"Adjacent Commerce Engineering")
+SHOP=fixture("Shopify Engineering","Storefront Renderer",[("Shopify rewrote the Storefront Renderer in Rust over 90 days in 2026 to improve performance and reliability, completing it in time for Black Friday.","Rust is now serving tens of billions of daily requests and smoothly running our largest flash sales in production at half the CPU utilization and half the median response time, with pages loading up to 3x faster for several of our largest merchants.")],"Adjacent Commerce Engineering")
+MCP=fixture("Constructor","Discovery MCP",[("Discovery MCP enables AI assistants to access the same ranked product results as onsite searches, reflecting relevance, merchandising rules, and stock.","With Constructor’s Discovery MCP (Model Context Protocol), an agent searching your store sees the same results based on ranking, merchandising rules, and stock information.")],"Search & Discovery")
+def reply(payload,kinds):
+    rows=json.loads(payload)["candidates"]
+    return {"decisions":[{"id":x["id"],"kind":kinds[x["title"]],"claim":x["changes"][0]["id"],"span":x["changes"][0]["span_ids"][0],"quote":next(s["text"] for s in x["spans"] if s["id"]==x["changes"][0]["span_ids"][0])} for x in rows]}
+class QualificationTests(unittest.TestCase):
+    def test_actual_non_events_without_vendor_exclusions(self):
+        calls=[]
+        def ask(*a): calls.append(a);return "{}"
+        f,h,e=qualify([INS,MO,ALG,KAM,REZ],{},ask)
+        self.assertEqual(calls,[],"clear non-events need no additional API request")
+        self.assertFalse(f);self.assertEqual(len(h),5)
+        self.assertEqual({x["qualification"]["kind"] for x in h},{"educational","marketing","operational_statistics"})
+        self.assertEqual(h[0]["finding"],INS)
+        self.assertEqual(quality_metrics(f,h,[])["held"],5)
+    def test_actual_attribution_scope_and_novelty_decisions(self):
+        calls=[]
+        kinds={SF["title"]:"unrelated",AD["title"]:"enhancement",COW["title"]:"wrong_attribution",AIR["title"]:"proposed_method",SHOP["title"]:"implementation",MCP["title"]:"existing_capability"}
+        def ask(system,payload,config):
+            calls.append(payload);self.assertEqual(config["usage_kind"],"development_qualification")
+            return json.dumps(reply(payload,kinds))
+        f,h,e=qualify([SF,AD,COW,AIR,SHOP,MCP],{},ask)
+        self.assertEqual({x["title"] for x in f},{AD["title"],AIR["title"],SHOP["title"]})
+        self.assertEqual({x["qualification"]["kind"] for x in h},{"unrelated","wrong_attribution","existing_capability"})
+        self.assertEqual(len(calls),5)
+        for x in f:
+            self.assertEqual(x["status"],"draft")
+            self.assertTrue(x["strategic_insights"]["architect"]["claim_ids"])
+            self.assertIn("interpretation",x["strategic_insights"]["owner"]["label"])
+            self.assertEqual(x["qualification"]["anchors"][0]["claim_id"],"c1")
+    def test_bad_quote_and_foreign_reference_fail_closed(self):
+        for key,value in (("quote","fabricated novelty quote"),("span","p"),("claim","C99")):
+            def ask(system,payload,config):
+                d=reply(payload,{AD["title"]:"enhancement"});d["decisions"][0][key]=value;return json.dumps(d)
+            f,h,e=qualify([AD],{},ask)
+            self.assertFalse(f);self.assertEqual(h[0]["qualification"]["reason"],"qualification_anchor_invalid")
+    def test_duplicate_or_missing_decision_and_failure(self):
+        def duplicate(system,payload,config):
+            d=reply(payload,{AD["title"]:"enhancement"});d["decisions"]*=2;return json.dumps(d)
+        def failure(*a): raise RuntimeError("private credentials")
+        for ask in (duplicate,failure,lambda *a:'{"decisions":[]}'):
+            f,h,e=qualify([AD],{},ask)
+            self.assertFalse(f);self.assertEqual(quality_metrics(f,h,[])["unresolved"],1)
+            self.assertNotIn("private credentials",json.dumps(e))
+    def test_cross_source_exact_only_and_private_originals(self):
+        def ask(system,payload,config): return json.dumps(reply(payload,{AD["title"]:"enhancement"}))
+        other={**AD,"source_url":"https://example.com/other","evidence_id":"another"}
+        diff={**other,"verified_claims":[{**c,"text":c["text"]+" additional change"} if c["kind"]=="change" else c for c in other["verified_claims"]]}
+        f,_,_=qualify([AD,other,diff],{},ask)
+        out,dups=consolidate_sources(f)
+        self.assertEqual(len(out),2);self.assertEqual(len(dups),1)
+        self.assertEqual(dups[0]["finding"]["verified_claims"],other["verified_claims"])
+        self.assertEqual(out[0]["verified_claims"],AD["verified_claims"])
+        self.assertEqual(out[0]["corroborating_sources"][0]["evidence_id"],"another")

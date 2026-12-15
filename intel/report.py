@@ -15,12 +15,23 @@ def write_reports(report,out):
     if "unique_developments" in metrics:
         row=f'Raw findings: {metrics.get("raw_findings",0)}; unique developments: {metrics["unique_developments"]}; consolidated findings: {metrics.get("consolidated_findings",0)}.'
         lines.extend([row,""]);body.append("<p>"+escape(row)+"</p>")
+    quality=report.get("qualification_metrics")
+    if quality:
+        row=f'Qualification: {quality["qualified"]} qualified; {quality["held"]} held for review; {quality["cross_source_duplicates"]} duplicate sources retained in private audit.'
+        lines.extend([row,""]);body.append("<p>"+escape(row)+"</p>")
     for seg in SEGMENTS:
         lines.extend(["## "+seg,""]); body.append("<h2>"+escape(seg)+"</h2>")
         for x in findings:
             if x["segment"]!=seg: continue
             label=x["company"]+" — "+x["title"]
             fields=[("Date",x["published_at"]),("Maturity",x["maturity"] if x.get("intelligence_type")!="engineering" else "Not applicable — engineering research"),("What changed",x["summary"]),("Architect perspective",x["architecture"]),("Owner perspective",x["owner_value"]),("Source",x["source_url"])]
+            if x.get("qualification"):
+                fields.append(("Development type",x["qualification"]["kind"]))
+                fields.append(("Novelty evidence"," | ".join(a["quote"]+" ["+a["claim_id"]+" / "+a["span_id"]+"]" for a in x["qualification"]["anchors"])))
+            for insight in x.get("strategic_insights",{}).values():
+                fields.append((insight["label"],insight["text"]+" ["+", ".join(insight["claim_ids"])+"]"))
+            if x.get("corroborating_sources"):
+                fields.append(("Additional sources",", ".join(a["source_url"] for a in x["corroborating_sources"])))
             if x.get("development_id"): fields.append(("Development ID",x["development_id"]))
             if len(x.get("consolidated_group_ids",[]))>1: fields.append(("Consolidated source groups",", ".join(x["consolidated_group_ids"])))
             if x.get("technology_topics"): fields.append(("Technology topics",", ".join(x["technology_topics"])))

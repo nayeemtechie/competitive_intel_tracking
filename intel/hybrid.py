@@ -16,6 +16,7 @@ from .llm import settings, complete, request_json
 from .research import (ROOT, ANALYZE, VERIFY, RESEARCH, decode, diagnostic,
                        eligible_links, validate_item, select_vendors)
 from .report import write_reports
+from .qualification import qualify, consolidate_sources, quality_metrics
 from .structured import analyze_structured
 from .reviewer import review_finding
 from .facts import research_facts,claim_metrics
@@ -335,7 +336,7 @@ def main():
     findings=[]; health=[]; errors=[]; trace=[]; rejected=[]
     collector=Collector(timeout=15)
     # Engineering-only runs use lazy discovery; no paid preflight before feeds.
-    cfg["search_preflight"]={"status":"deferred"} if all(v.get("source_type")=="engineering" for v in vendors) else search_preflight(cfg,usage)
+    cfg["search_preflight"]={"status":"deferred","reason":"provider_validated_on_first_real_search"}
     print("Search preflight:",json.dumps(cfg["search_preflight"]),flush=True)
     if cfg["search_preflight"]["status"]=="failed":
         errors.append({"stage":"search_preflight",**cfg["search_preflight"]})
@@ -348,16 +349,21 @@ def main():
         key=(f["company"],f["segment"],f["published_at"],f["evidence_id"],re.sub(r"[^a-z0-9]","",f["title"].lower()),tuple(sorted(c["claim_id"] for c in f.get("verified_claims",[]) if c["kind"]=="change")))
         unique.setdefault(key,f)
     findings=list(unique.values())
+    raw_findings=findings
+    qualified,held,quality_events=qualify(raw_findings,config)
+    findings,duplicates=consolidate_sources(qualified)
+    trace.extend(quality_events)
+    quality=quality_metrics(findings,held,duplicates)
     evidence_coverage=[x for x in trace if x.get("stage")=="evidence_coverage"]
     extraction_coverage=[x for x in trace if x.get("stage")=="extraction_coverage"]
-    state="partial" if errors or any(x["status"] in ("partial","evidence_unavailable") for x in evidence_coverage) or any(x["unresolved_records"] for x in extraction_coverage) else "complete"
+    state="partial" if errors or quality["unresolved"] or any(x["status"] in ("partial","evidence_unavailable") for x in evidence_coverage) or any(x["unresolved_records"] for x in extraction_coverage) else "complete"
     if not any(h["status"]=="accessible" for h in health): state="failed"
     report={"week_start":str(start),"week_end":str(args.end),"status":"draft","execution_status":state,
             "provider":config["provider"],"model":config["model"],"companies_attempted":[v["name"] for v in vendors],
-            "coverage":health,"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"discovery_metrics":[x for x in trace if x.get("stage")=="discovery_metrics"],"findings":findings,"claim_metrics":claim_metrics(trace),"errors":errors,"search_preflight":cfg["search_preflight"],
+            "coverage":health,"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"discovery_metrics":[x for x in trace if x.get("stage")=="discovery_metrics"],"findings":findings,"qualification_metrics":quality,"claim_metrics":claim_metrics(trace),"errors":errors,"search_preflight":cfg["search_preflight"],
             "notice":"Model-reviewed drafts; verify original sources before publishing. No findings does not establish no releases."}
     out=ROOT/"private_data"; out.mkdir(exist_ok=True)
-    for name,obj in {"weekly-digest":report,"source-health":health,"research-trace":trace,"rejected-findings":rejected,
+    for name,obj in {"weekly-digest":report,"qualification-audit":{"metrics":quality,"held":held,"duplicates":duplicates,"raw_findings":raw_findings},"source-health":health,"research-trace":trace,"rejected-findings":rejected,
                      "llm-usage":usage,"search-preflight":cfg["search_preflight"],"execution-summary":{"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"claim_metrics":claim_metrics(trace)}}.items():
         (out/(name+".json")).write_text(json.dumps(obj,indent=2)+"\n")
     write_reports(report,out)
