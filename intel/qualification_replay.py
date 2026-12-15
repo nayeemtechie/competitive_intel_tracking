@@ -25,18 +25,20 @@ def main():
     metrics=quality_metrics(findings,held,duplicates)
     # These are explicit provisional regression labels, not a human-labeled
     # precision estimate for every candidate. Ambiguous cases remain unscored.
-    positive={"d4366688792a8f430eb09c038","dde8636fbe1441b999e994674","d1ca1bbf7b6b337ce967cdeda","d4ed4a2799ab5d22edb738d66"}
-    negative={"d33254ed74003b2b9484ab68b","d1c4631f48a18596ba576635f","d72817019de6a1818152ec3c1","d3ec7541cadd87cffded15410","d845620cea24869e64be88554"}
+    labels=json.loads(Path(__file__).with_name("qualification_labels.json").read_text())
+    positive={k for k,v in labels.items() if v[0]=="positive"}
+    negative={k for k,v in labels.items() if v[0]=="negative"}
+    ambiguous={k for k,v in labels.items() if v[0]=="ambiguous"}
     def key(f): return f["development_id"]
-    if not positive|negative <= {key(f) for f in rows}: raise ValueError("Baseline labeled developments missing")
+    if set(labels)!={key(f) for f in rows}: raise ValueError("Baseline labeled developments missing")
     accepted={key(f) for f in qualified}
     expected_positive=positive&{key(f) for f in rows}
     expected_negative=negative&{key(f) for f in rows}
     tp=len(accepted&expected_positive);fp=len(accepted&expected_negative)
-    metrics.update({"provisional_positive_retained":tp,"provisional_positive_total":len(expected_positive),"provisional_negative_accepted":fp,"provisional_negative_total":len(expected_negative),"labeled_subset_precision":tp/(tp+fp) if tp+fp else None,"unlabeled_candidates":sum(key(f) not in positive|negative for f in rows),"qualification_tokens":sum((u.get("usage") or {}).get("total_tokens") or ((u.get("usage") or {}).get("input_tokens",0) or 0)+((u.get("usage") or {}).get("output_tokens",0) or 0) for u in usage),"baseline_qualification_tokens":24852,"web_tool_calls":sum(u.get("web_tool_calls",0) for u in usage)})
+    metrics.update({"provisional_positive_retained":tp,"provisional_positive_total":len(expected_positive),"provisional_negative_accepted":fp,"provisional_negative_total":len(expected_negative),"labeled_subset_precision":tp/(tp+fp) if tp+fp else None,"labeled_subset_recall":tp/len(expected_positive),"ambiguous_candidates":len(ambiguous),"ambiguous_accepted":len(accepted&ambiguous),"evaluation_coverage":len(labels),"previous_replay_tokens":26149,"qualification_tokens":sum((u.get("usage") or {}).get("total_tokens") or ((u.get("usage") or {}).get("input_tokens",0) or 0)+((u.get("usage") or {}).get("output_tokens",0) or 0) for u in usage),"baseline_qualification_tokens":24852,"web_tool_calls":sum(u.get("web_tool_calls",0) for u in usage)})
     out=Path("private_data/qualification-replay");out.mkdir(parents=True,exist_ok=True)
-    result={"artifact_id":BASELINE,"artifact_sha256":fingerprint,"metrics":metrics,"findings":findings,"held":held,"duplicates":duplicates,"events":events,"usage":usage,"baseline_metrics":audit["metrics"],"provisional_labels":{"positive":sorted(positive),"negative":sorted(negative)}}
+    result={"artifact_id":BASELINE,"artifact_sha256":fingerprint,"metrics":metrics,"findings":findings,"held":held,"duplicates":duplicates,"events":events,"usage":usage,"baseline_metrics":audit["metrics"],"provisional_labels":labels}
     (out/"qualification-replay.json").write_text(json.dumps(result,indent=2))
     print(json.dumps(metrics),flush=True)
-    return 0 if metrics["unresolved"]==0 and tp==len(expected_positive) and fp==0 and metrics["web_tool_calls"]==0 else 1
+    return 0 if metrics["unresolved"]==0 and tp==len(expected_positive) and fp==0 and metrics["web_tool_calls"]==0 and any(x["reason"]=="identical_change_support_cross_source" for x in duplicates) else 1
 if __name__=="__main__": raise SystemExit(main())
