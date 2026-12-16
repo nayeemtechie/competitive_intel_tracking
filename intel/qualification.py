@@ -254,26 +254,40 @@ def shared_change_evidence(a,b):
     are identical by literal source text. Every distinct change is covered.
     Never merge solely on model similarity or on a shared product heading.
     """
-    def signatures(f):
+    from .consolidation import tokens
+    def records(f):
         spans={s["id"]:norm(s["text"]) for s in f["verified_evidence_spans"]}
         cs=change_claims(f)
-        if not cs or any(not c["span_ids"] or any(s not in spans for s in c["span_ids"]) for c in cs): return None
-        return {tuple(sorted(spans[s] for s in c["span_ids"])) for c in cs}
-    x,y=signatures(a),signatures(b)
-    if not (x and y and x==y): return False
-    # Identical support does not guarantee identical claims: retain distinct
-    # assertions even when a single source paragraph documents both.
-    from .consolidation import tokens
-    def comparable(c,d):
-        u,v=tokens(c["text"]),tokens(d["text"])
-        return bool(u and v and len(u&v)>=4 and len(u&v)/len(u|v)>=0.40 and len(u&v)/max(len(u),len(v))>=0.55)
-    ac,bc=change_claims(a),change_claims(b)
-    # A strict subset of normalized words may represent an added detail, not
-    # a paraphrase. Block consolidation unless the wording is identical.
+        if not cs or any(not c["span_ids"] or any(s not in spans or not spans[s] for s in c["span_ids"]) for c in cs): return []
+        return [(c["text"],tuple(sorted(spans[s] for s in c["span_ids"]))) for c in cs]
+    ac,bc=records(a),records(b)
+    if not ac or len(ac)!=len(bc): return False
+    def protected(text):
+        # Numeric/version, negation and modality differences can change meaning.
+        return (sorted(re.findall(r"\b\d+(?:[.,]\d+)*%?",text.casefold())),
+                sorted(re.findall(r"\b(?:no|not|never|without|cannot|only|may|might|could|must|should|optional|required|planned|proposed|beta|preview)\b",text.casefold())))
     def equivalent(c,d):
-        u,v=tokens(c["text"]),tokens(d["text"])
-        return norm(c["text"])==norm(d["text"]) or (not (u<v or v<u) and comparable(c,d))
-    return all(any(equivalent(c,d) for d in bc) for c in ac) and all(any(equivalent(c,d) for c in ac) for d in bc)
+        if c[1]!=d[1]: return False
+        if norm(c[0])==norm(d[0]): return True
+        if protected(c[0])!=protected(d[0]): return False
+        u,v=tokens(c[0]),tokens(d[0])
+        common=len(u&v)
+        # A strict subset can express an added detail. Moderate lexical
+        # agreement is sufficient only with identical full literal evidence.
+        return bool(u and v and not (u<v or v<u) and common>=4
+                    and common/len(u|v)>=0.30 and common/min(len(u),len(v))>=0.50)
+    # One-to-one matching: do not let a single generic claim cover two changes.
+    # Use augmenting paths (polynomial time), not greedy pairing or permutations.
+    matched={}
+    def assign(i,seen):
+        for j,d in enumerate(bc):
+            if j in seen or not equivalent(ac[i],d): continue
+            seen.add(j)
+            if j not in matched or assign(matched[j],seen):
+                matched[j]=i
+                return True
+        return False
+    return all(assign(i,set()) for i in range(len(ac)))
 
 def consolidate_sources(findings):
     """Only exact same-vendor/product/date/change sets across different URLs.

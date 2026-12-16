@@ -185,9 +185,24 @@ class QualificationTests(unittest.TestCase):
         b=copy.deepcopy(a);b.update(source_url=a["source_url"]+"?product=salesforce",evidence_id="other",development_id="other")
         b["verified_claims"][1]["text"]="Security-related settings that control authentication and encryption have been relocated to a new Security page in the Coveo Administration Console."
         b["verified_claims"][2]["text"]="Single sign-on (SSO) and bring-your-own-key (BYOK) encryption features now appear under the new Security page instead of the previous Settings area."
-        c=copy.deepcopy(b);c["source_url"]+="&extra=1";c["verified_evidence_spans"][2]["text"]="A separate new feature."
+        c=copy.deepcopy(b);c["source_url"]+="&extra=1";c["verified_evidence_spans"][2]["text"]="A separate new feature.";c["verified_claims"][2]["text"]="A separate new feature."
         def ask(system,payload,cfg): return json.dumps(reply(payload,{"Coveo Platform":"enhancement"}))
         f,h,e=qualify([a,b,c],{},ask)
         out,dups=consolidate_sources(f)
         self.assertEqual(len(out),2);self.assertEqual(len(dups),1)
         self.assertEqual(dups[0]["reason"],"identical_change_support_cross_source")
+        self.assertEqual(out[1]["source_url"],c["source_url"])
+        from intel.qualification import shared_change_evidence
+        self.assertTrue(shared_change_evidence(a,b))
+        for suffix in (" additional change", " version 2", " not required"):
+            distinct=copy.deepcopy(b)
+            distinct["verified_claims"][2]["text"]+=suffix
+            self.assertFalse(shared_change_evidence(b,distinct))
+        distinct=copy.deepcopy(b)
+        distinct["verified_claims"][1]["span_ids"],distinct["verified_claims"][2]["span_ids"]=distinct["verified_claims"][2]["span_ids"],distinct["verified_claims"][1]["span_ids"]
+        self.assertFalse(shared_change_evidence(a,distinct))
+        for ordered in ([a,c,b],[c,b,a]):
+            candidates,_,_=qualify(copy.deepcopy(ordered),{},ask)
+            kept,duplicates=consolidate_sources(candidates)
+            self.assertEqual(len(kept),2);self.assertEqual(len(duplicates),1)
+            self.assertEqual(duplicates[0]["reason"],"identical_change_support_cross_source")
