@@ -5,6 +5,9 @@ on:
     types: [opened, synchronize]
     paths:
       - 'intel/qualification.py'
+      - 'intel/qualification_evidence.py'
+      - 'config/qualification_scope.json'
+      - 'tests/test_qualification_calibration.py'
       - 'intel/qualification_replay.py'
       - 'tests/test_qualification.py'
       - '.github/workflows/qualification-replay.yml'
@@ -14,11 +17,12 @@ permissions:
 jobs:
   replay:
     # One feature-branch validation; other PRs never run paid replay.
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/phase9-1-1-qualification-reliability' || github.head_ref == 'fix/phase9-1-2-coveo-replay'))
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/phase9-1-1-qualification-reliability' || github.head_ref == 'fix/phase9-1-2-coveo-replay' || github.head_ref == 'feature/phase9-1-3-semantic-calibration'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+      QUALIFICATION_CHALLENGER_MODEL: ${{ vars.QUALIFICATION_CHALLENGER_MODEL }}
       LLM_MODEL: ${{ vars.LLM_MODEL }}
       LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -34,9 +38,11 @@ jobs:
       - name: Download captured private evidence
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api repos/${{ github.repository }}/actions/artifacts/16887789506/zip > /tmp/qualification-baseline.zip
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/16887789506/zip > /tmp/qualification-baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/17035646457/zip > /tmp/qualification-previous.zip
       - name: Replay isolated evidence
-        run: python -m intel.qualification_replay --artifact /tmp/qualification-baseline.zip
+        run: python -m intel.qualification_replay --artifact /tmp/qualification-baseline.zip --previous-artifact /tmp/qualification-previous.zip
       - uses: actions/upload-artifact@v6
         if: always()
         with:

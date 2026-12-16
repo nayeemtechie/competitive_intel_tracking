@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 90
     env:
       LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+      QUALIFICATION_CHALLENGER_MODEL: ${{ vars.QUALIFICATION_CHALLENGER_MODEL }}
       LLM_MODEL: ${{ vars.LLM_MODEL }}
       LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
