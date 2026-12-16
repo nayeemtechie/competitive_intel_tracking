@@ -1,0 +1,94 @@
+{
+  "dae1c0906f8ce56e9953baaa6": [
+    "positive",
+    "Explicit internal Search release changes, limited detail."
+  ],
+  "d4366688792a8f430eb09c038": [
+    "positive",
+    "Explicit native iOS SDK 5.2.0 update and installation changes."
+  ],
+  "dde8636fbe1441b999e994674": [
+    "positive",
+    "Explicit minimum Flutter/Dart changes and SDK updates."
+  ],
+  "db27e630ea25155c7ae22e0ad": [
+    "ambiguous",
+    "Existing MCP explicitly already queryable; UCP discovery explained, but timing of introduction not established."
+  ],
+  "d44c66dc1c7d0cc4b895cef81": [
+    "positive",
+    "New Security page and SSO/BYOK settings moved."
+  ],
+  "d4cc5309339175ad6ebda3e2f": [
+    "positive",
+    "Same source text as other Coveo release; duplicate development."
+  ],
+  "d11ed9efba4015e3b69fd9f64": [
+    "negative",
+    "Image editing launch for catalogs/ads, not a documented search/discovery capability."
+  ],
+  "dfaead175f28d705c92362403": [
+    "negative",
+    "Present-tense data architecture services and general advice, no explicit implementation event."
+  ],
+  "d4ed4a2799ab5d22edb738d66": [
+    "positive",
+    "Explicit Adobe Target section and dated 26.12.2 changes; earlier version entries need timing caution."
+  ],
+  "db97af95c84e3e8cc31987106": [
+    "negative",
+    "CX Enterprise Coworker section, no Target-specific connection in cited passages."
+  ],
+  "d31dd17ba9e00e591b3b7145c": [
+    "negative",
+    "Journey/content conversational panel, no Target ownership evidence."
+  ],
+  "d93046de4b7556fdf062dd2dc": [
+    "negative",
+    "Publishing/replication Coworker feature, no Target ownership evidence."
+  ],
+  "d58e71419198d58994bc299df": [
+    "negative",
+    "Explicit Assets beta skill, not Target."
+  ],
+  "d0699f5c7c7b07cb9dc12f149": [
+    "positive",
+    "Dated model optimization and A/B variation agent benchmark."
+  ],
+  "dc1d89cb44c0fc974d9715e12": [
+    "ambiguous",
+    "Developer listing describes CMS 13 MCP server; no explicit new release or introduction timing."
+  ],
+  "d3ec7541cadd87cffded15410": [
+    "negative",
+    "Government sovereign AI announcement, no concrete monitored commerce scope."
+  ],
+  "d6f4b179cde9775814f0e5a4b": [
+    "ambiguous",
+    "Relevant campaign capability, but article does not establish when introduced."
+  ],
+  "d845620cea24869e64be88554": [
+    "negative",
+    "Educational guardrail definition and present-tense integration; no explicit new change."
+  ],
+  "d1ca1bbf7b6b337ce967cdeda": [
+    "positive",
+    "Documented Ruby-to-Rust rewrite and production performance."
+  ],
+  "d33254ed74003b2b9484ab68b": [
+    "negative",
+    "Operational statistics rather than product change."
+  ],
+  "db083e9a8f0c6e0df6bf5ccc9": [
+    "negative",
+    "Conceptual data foundation guidance, no event."
+  ],
+  "d1c4631f48a18596ba576635f": [
+    "negative",
+    "Cookie consent boilerplate."
+  ],
+  "d72817019de6a1818152ec3c1": [
+    "negative",
+    "Existing product suitability comparison."
+  ]
+}

@@ -1,6 +1,15 @@
 import json
 import unittest
-from intel.qualification import qualify, consolidate_sources, quality_metrics
+from intel.qualification import qualify as _qualify, consolidate_sources, quality_metrics, challenge_positives
+
+def challenge_reply(payload):
+    return json.dumps({'decisions':{x['id']:{**{a:'supported' for a in ('novelty','relevance','attribution')},**{a+'_ref':next(c for c in x['claims'] if c['kind']=='change')['references'][0] for a in ('novelty','relevance','attribution')}} for x in json.loads(payload)['candidates']}})
+
+def qualify(rows,config,ask):
+    def route(system,payload,cfg):
+        if cfg['usage_kind'].startswith('qualification_challenge'): return challenge_reply(payload)
+        return ask(system,payload,cfg)
+    return _qualify(rows,config,route)
 
 # Reduced verbatim claim/support pairs from weekly-digest(1).zip,
 # run 49268098794. IDs are local fixture aliases, not original hash IDs.
@@ -25,7 +34,16 @@ SHOP=fixture("Shopify Engineering","Storefront Renderer",[("Shopify rewrote the 
 MCP=fixture("Constructor","Discovery MCP",[("Discovery MCP enables AI assistants to access the same ranked product results as onsite searches, reflecting relevance, merchandising rules, and stock.","With Constructor’s Discovery MCP (Model Context Protocol), an agent searching your store sees the same results based on ranking, merchandising rules, and stock information.")],"Search & Discovery")
 def reply(payload,kinds):
     rows=json.loads(payload)["candidates"]
-    return {"decisions":[{"id":x["id"],"kind":kinds[x["title"]],"claim":x["changes"][0]["id"],"span":x["changes"][0]["span_ids"][0],"quote":next(s["text"] for s in x["spans"] if s["id"]==x["changes"][0]["span_ids"][0])} for x in rows]}
+    decisions={}
+    for x in rows:
+        kind=kinds[x["title"]]
+        ref=next(c for c in x["claims"] if c["kind"]=="change")["references"][0]
+        axes={"novelty":"supported","relevance":"supported","attribution":"supported"}
+        if kind=="unrelated": axes["relevance"]="out_of_scope"
+        elif kind=="wrong_attribution": axes["attribution"]="wrong_product"
+        elif kind not in ("launch","enhancement","implementation","experiment","proposed_method"): axes["novelty"]="not_new"
+        decisions[x["id"]]={"kind":kind,**axes,"novelty_ref":ref,"relevance_ref":ref,"attribution_ref":ref}
+    return {"decisions":decisions}
 class QualificationTests(unittest.TestCase):
     def test_actual_non_events_without_vendor_exclusions(self):
         calls=[]
@@ -52,14 +70,14 @@ class QualificationTests(unittest.TestCase):
             self.assertIn("interpretation",x["strategic_insights"]["owner"]["label"])
             self.assertEqual(x["qualification"]["anchors"][0]["claim_id"],"c1")
     def test_bad_quote_and_foreign_reference_fail_closed(self):
-        for key,value in (("quote","fabricated novelty quote"),("span","p"),("claim","C99")):
+        for key,value in (("novelty_ref","C99_S99"),("attribution_ref","foreign"),("relevance_ref","none")):
             def ask(system,payload,config):
-                d=reply(payload,{AD["title"]:"enhancement"});d["decisions"][0][key]=value;return json.dumps(d)
+                d=reply(payload,{AD["title"]:"enhancement"});d["decisions"]["F01"][key]=value;return json.dumps(d)
             f,h,e=qualify([AD],{},ask)
-            self.assertFalse(f);self.assertEqual(h[0]["qualification"]["reason"],"qualification_anchor_invalid")
+            self.assertFalse(f);self.assertIn(h[0]["qualification"]["reason"],("qualification_anchor_invalid","qualification_invalid"))
     def test_duplicate_or_missing_decision_and_failure(self):
         def duplicate(system,payload,config):
-            d=reply(payload,{AD["title"]:"enhancement"});d["decisions"]*=2;return json.dumps(d)
+            d=reply(payload,{AD["title"]:"enhancement"});d["decisions"]=[d["decisions"],d["decisions"]];return json.dumps(d)
         def failure(*a): raise RuntimeError("private credentials")
         for ask in (duplicate,failure,lambda *a:'{"decisions":[]}'):
             f,h,e=qualify([AD],{},ask)
@@ -75,3 +93,101 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(dups[0]["finding"]["verified_claims"],other["verified_claims"])
         self.assertEqual(out[0]["verified_claims"],AD["verified_claims"])
         self.assertEqual(out[0]["corroborating_sources"][0]["evidence_id"],"another")
+
+    def test_actual_sdk_and_cookie_recovery_preserves_valid_decision(self):
+        # Actual run 49556015112, artifact 16887789506. Reduced evidence,
+        # original literal change and span IDs; model responses simulated.
+        sdk=fixture("Bloomreach","native iOS SDK",[("Updates the native iOS SDK to version 5.2.0.","Updates the native iOS SDK to version 5.2.0.")])
+        flutter=fixture("Bloomreach","ExponeaSDK",[("Raises the minimum Flutter version to 3.44.0 and the minimum Dart SDK version to 3.12.0.","Raises the minimum Flutter version to 3.44.0 and the minimum Dart SDK version to 3.12.0.")])
+        sdk["development_id"]="d4366688792a8f430eb09c038"
+        flutter["development_id"]="dde8636fbe1441b999e994674"
+        for f,cid,sid in ((sdk,"c4bdf712c471cea06d1cf2e46","s7bf744c78aa67c29_03"),(flutter,"c96f30485674f38cb16376418","s4264cd7b91b43c7e_03")):
+            f["verified_claims"][1].update({"claim_id":cid,"span_ids":[sid]})
+            f["verified_evidence_spans"][1]["id"]=sid
+        calls=[]
+        def ask(system,payload,config):
+            ids=[x["id"] for x in json.loads(payload)["candidates"]]
+            calls.append(ids)
+            d=reply(payload,{"native iOS SDK":"enhancement","ExponeaSDK":"enhancement"})
+            schema=config["response_schema"]["properties"]["decisions"]["properties"]
+            if len(calls)==1:
+                # Attempt to borrow F01 reference for F02. F01 stays resolved.
+                d["decisions"]["F02"]["novelty_ref"]=d["decisions"]["F01"]["novelty_ref"]
+                self.assertNotIn(d["decisions"]["F02"]["novelty_ref"],schema["F02"]["properties"]["novelty_ref"]["enum"])
+            return json.dumps(d)
+        f,h,e=qualify([sdk,flutter],{},ask)
+        self.assertEqual(calls,[["F01","F02"],["F02"]])
+        self.assertEqual(len(f),2);self.assertFalse(h)
+        for x in f:
+            a=x["qualification"]["anchors"][0]
+            self.assertEqual(a["span_id"],x["verified_claims"][1]["span_ids"][0])
+            self.assertEqual(a["quote"],x["verified_evidence_spans"][1]["text"])
+        self.assertEqual(sum(x.get("recovered_decisions",0) for x in e),1)
+    def test_negative_frozen_and_duplicate_json_key(self):
+        cookie=fixture("Insider One","Cookies",[("Cookies are used on this website to personalize content and ads and to provide analytics about website usage.","Cookies are used on this website to personalize content and ads and to provide analytics about website usage.")])
+        other={**AD,"company":"Insider One","development_id":"other"}
+        calls=[]
+        def ask(system,payload,config):
+            calls.append([x["id"] for x in json.loads(payload)["candidates"]])
+            d=reply(payload,{"Cookies":"existing_capability",AD["title"]:"enhancement"})
+            if len(calls)==1:
+                a=json.dumps(d["decisions"]["F01"]);b=json.dumps(d["decisions"]["F02"])
+                return '{"decisions":{"F01":'+a+',"F02":'+b+',"F02":'+b+'}}'
+            return json.dumps(d)
+        f,h,e=qualify([cookie,other],{},ask)
+        self.assertEqual(calls,[["F01","F02"],["F02"]])
+        self.assertEqual(len(f),1);self.assertEqual(h[0]["finding"],cookie)
+        self.assertEqual(h[0]["qualification"]["axes"]["novelty"],"not_new")
+    def test_independent_axes_and_sanitized_errors(self):
+        calls=[]
+        def ask(system,payload,config):
+            calls.append(config["usage_kind"])
+            d=reply(payload,{AD["title"]:"enhancement"})
+            d["decisions"]["F01"]["attribution"]="uncertain"
+            d["decisions"]["F01"]["attribution_ref"]="SECRET arbitrary invalid reference"
+            return json.dumps(d)
+        f,h,e=qualify([AD],{},ask)
+        self.assertFalse(f)
+        self.assertEqual(calls,["development_qualification","development_qualification_repair"])
+        self.assertNotIn("SECRET",json.dumps(e))
+        self.assertEqual(quality_metrics(f,h,[])["unresolved"],1)
+
+    def test_challenger_rejects_actual_missionforce_and_guardrail(self):
+        guard=fixture("Kameleoon","Guardrail metrics",[("Kameleoon operationalizes guardrail metrics by integrating them with customers' analytics and data stacks, embedding them in the experimentation governance process.","Kameleoon operationalizes guardrails by integrating with your analytics and data stack.")])
+        def ask(system,payload,cfg):
+            if not cfg["usage_kind"].startswith("qualification_challenge"):
+                return json.dumps(reply(payload,{SF["title"]:"launch",guard["title"]:"enhancement",AD["title"]:"enhancement"}))
+            out=json.loads(challenge_reply(payload))
+            for x in json.loads(payload)["candidates"]:
+                if x["title"]==SF["title"]: out["decisions"][x["id"]].update(relevance="contradicted",relevance_ref="none")
+                if x["title"]==guard["title"]: out["decisions"][x["id"]].update(novelty="insufficient",novelty_ref="none")
+                self.assertNotIn("qualification",x)
+            return json.dumps(out)
+        f,h,e=_qualify([SF,guard,AD],{},ask)
+        self.assertEqual([x["title"] for x in f],[AD["title"]])
+        self.assertEqual({x["qualification"]["kind"] for x in h},{"unrelated","insufficient_novelty"})
+        self.assertTrue(f[0]["qualification"]["challenge"]["anchors"])
+    def test_challenge_invalid_reference_retry_and_fail_closed(self):
+        calls=[]
+        def ask(system,payload,cfg):
+            if not cfg["usage_kind"].startswith("qualification_challenge"):
+                return json.dumps(reply(payload,{AD["title"]:"enhancement"}))
+            calls.append(cfg["usage_kind"])
+            d=json.loads(challenge_reply(payload));d["decisions"]["F01"]["attribution_ref"]="foreign secret"
+            return json.dumps(d)
+        f,h,e=_qualify([AD],{},ask)
+        self.assertFalse(f);self.assertEqual(len(calls),2)
+        self.assertEqual(quality_metrics(f,h,[])["unresolved"],1)
+        self.assertNotIn("foreign secret",json.dumps(e))
+    def test_coveo_paraphrase_identical_support_and_distinct_change(self):
+        a=fixture("Coveo","Coveo Platform",[("The new Security page of the Coveo Administration Console groups access and data protection settings previously in Settings into one location.","The new Security page of the Coveo Administration Console brings together the settings that control how members log in to your organization and how Coveo protects your data."),("Single sign-on (SSO) and bring-your-own-key (BYOK) encryption settings have been moved from Settings to the new Security page.","Single sign-on (SSO) and bring-your-own-key (BYOK) encryption have moved from Settings to the Security page.")],"Search & Discovery","https://docs.coveo.com/resources/product-news/")
+        import copy
+        b=copy.deepcopy(a);b.update(source_url=a["source_url"]+"?product=salesforce",evidence_id="other",development_id="other")
+        b["verified_claims"][1]["text"]="Security-related settings that control authentication and encryption have been relocated to a new Security page in the Coveo Administration Console."
+        b["verified_claims"][2]["text"]="Single sign-on (SSO) and bring-your-own-key (BYOK) encryption features now appear under the new Security page instead of the previous Settings area."
+        c=copy.deepcopy(b);c["source_url"]+="&extra=1";c["verified_evidence_spans"][2]["text"]="A separate new feature."
+        def ask(system,payload,cfg): return json.dumps(reply(payload,{"Coveo Platform":"enhancement"}))
+        f,h,e=qualify([a,b,c],{},ask)
+        out,dups=consolidate_sources(f)
+        self.assertEqual(len(out),2);self.assertEqual(len(dups),1)
+        self.assertEqual(dups[0]["reason"],"identical_change_support_cross_source")

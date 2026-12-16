@@ -1,0 +1,45 @@
+name: Qualification replay
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'intel/qualification.py'
+      - 'intel/qualification_replay.py'
+      - 'tests/test_qualification.py'
+      - '.github/workflows/qualification-replay.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    # One feature-branch validation; other PRs never run paid replay.
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/phase9-1-1-qualification-reliability')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v
+      - name: Download captured private evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/${{ github.repository }}/actions/artifacts/16887789506/zip > /tmp/qualification-baseline.zip
+      - name: Replay isolated evidence
+        run: python -m intel.qualification_replay --artifact /tmp/qualification-baseline.zip
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: qualification-replay
+          path: private_data/qualification-replay/
+          retention-days: 30
