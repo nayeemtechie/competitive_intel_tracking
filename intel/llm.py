@@ -31,7 +31,8 @@ def settings():
     key = os.getenv(secret) or os.getenv("LLM_API_KEY")
     if not key:
         raise ValueError("Missing provider API key: " + secret)
-    return {**config, "provider":provider,"model":model,"base_url":base.rstrip("/"),"key":key}
+    challenger=os.getenv("QUALIFICATION_CHALLENGER_MODEL") or config.get("qualification_challenger_models",{}).get(provider,{}).get(model) or model
+    return {**config, "provider":provider,"model":model,"base_url":base.rstrip("/"),"key":key,"qualification_challenger_model":challenger}
 
 def complete(system, prompt, config):
     provider = config["provider"]
