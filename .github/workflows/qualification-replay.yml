@@ -14,7 +14,7 @@ permissions:
 jobs:
   replay:
     # One feature-branch validation; other PRs never run paid replay.
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/phase9-1-1-qualification-reliability')
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/phase9-1-1-qualification-reliability' || github.head_ref == 'fix/phase9-1-2-coveo-replay'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
