@@ -6,11 +6,41 @@ from html.parser import HTMLParser
 TRACKING={"gclid","fbclid","msclkid","mc_cid","mc_eid","_hsenc","_hsmi"}
 def clean_url(url):
     try:
-        p=urlsplit(url)
+        p=urlsplit(url.strip())
         if p.scheme!="https" or not p.hostname or p.username or p.password or p.port not in (None,443): return None
         pairs=[(k,v) for k,v in parse_qsl(p.query,keep_blank_values=True) if not k.lower().startswith("utm_") and k.lower() not in TRACKING]
         return urlunsplit((p.scheme,p.netloc.lower(),p.path or "/",urlencode(pairs),""))
-    except (ValueError,TypeError): return None
+    except (ValueError,TypeError,AttributeError): return None
+def candidate_skip_reason(url):
+    """Only exclude discovered formats outside the supported HTML/XML parser."""
+    path=urlsplit(url).path.rstrip("/").lower()
+    if re.search(r"\.(?:pdf|zip|avif|png|jpe?g|gif|webp|svg|ico|mp[34]|mov|woff2?|css|js|pptx?|xlsx?|docx?)$",path):
+        return "unsupported_asset"
+    if path.endswith("/comments/feed"):
+        return "comment_feed"
+    return None
+
+def release_index_evidence(pages, rules, start, end):
+    """A configured index may avert a second paid query, never the first.
+    Require a date-bound, product-specific versioned release section, not a listing.
+    This is a discovery hint only: every record still faces normal review.
+    """
+    result=[]
+    for rule in rules:
+        for page in pages:
+            if clean_url(page["url"])!=clean_url(rule["url"]): continue
+            for record in page.get("evidence",[]):
+                if clean_url(record.get("source_url",""))!=clean_url(rule["url"]): continue
+                if not str(start)<=record.get("published_at","")<=str(end): continue
+                if record.get("date_origin")!="visible_date_heading" or not record.get("date_quote"): continue
+                lines=[x.strip() for x in record.get("text","").splitlines() if x.strip()]
+                product=rule["product"].casefold()
+                if product not in [x.casefold() for x in lines[:4]]: continue
+                if not any("release notes" in x.casefold() and product in x.casefold() for x in lines[:5]): continue
+                if not any(re.match(r"^\d+(?:\.\d+){1,3}:\s+.{40,}",x) for x in lines[2:]): continue
+                if record.get("evidence_id"): result.append(record["evidence_id"])
+    return sorted(set(result))
+
 def article_score(url,label=""):
     path=urlsplit(url).path.strip("/").lower()
     parts=path.split("/")

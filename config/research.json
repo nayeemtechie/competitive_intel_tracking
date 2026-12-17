@@ -180,5 +180,14 @@
   },
   "max_planning_calls_per_vendor": 0,
   "max_fallback_candidates": 8,
-  "search_context_size": "low"
+  "search_context_size": "low",
+  "release_index_profiles": {
+    "Adobe Target": [
+      {
+        "segment": "Content Personalization",
+        "url": "https://experienceleague.adobe.com/en/docs/release-notes/experience-cloud/current",
+        "product": "Adobe Target"
+      }
+    ]
+  }
 }

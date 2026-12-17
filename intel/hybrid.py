@@ -21,7 +21,7 @@ from .structured import analyze_structured
 from .reviewer import review_finding
 from .facts import research_facts,claim_metrics
 from .engineering import ENGINEERING_SEGMENTS, source_policy, medium_scope, engineering_relevant
-from .discovery import clean_url, rank_links, article_links, article_score, search_prompt, article_key, irrelevant, window_rank, discovery_prompt
+from .discovery import clean_url, rank_links, article_links, article_score, search_prompt, article_key, irrelevant, window_rank, discovery_prompt, candidate_skip_reason, release_index_evidence
 from .evidence import extract_records, validate_reference, ANALYZE_IDS
 from .articles import article_records, feed_date, prioritize_feed, engineering_record_valid, listing_url
 
@@ -66,6 +66,8 @@ def retrieve(collector,url,hosts,publications=None,engineering=False):
         final=response.geturl()
         if not policy(final): raise PermissionError("Unapproved final source")
         typ=response.headers.get_content_type()
+        if typ not in ("text/html","application/xhtml+xml","application/rss+xml","application/atom+xml","application/xml","text/xml"):
+            raise ValueError("Unsupported content type")
         # Bounded larger limit for documentation pages; never truncate into evidence silently.
         raw=response.read(8_000_001)
         if len(raw)>8_000_000: raise ValueError("Response exceeds collection limit")
@@ -133,23 +135,38 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
     hosts={urlsplit(url).hostname for _,url,_ in sources}
     # Explicitly permit only independently configured hostnames; search hits are not trusted by default.
     health=[]; findings=[]; errors=[]; cache={}; article_cache={}
-    usage_start=len(usage); search_calls=0; planning_calls=0
-    def ranked(rows): return window_rank(rows,hosts,start,end,cfg.get("benchmark_feature"))
+    usage_start=len(usage); search_calls=0; planning_calls=0; cache_hits=0; skipped={}
+    def candidate_allowed(url,kind):
+        reason=candidate_skip_reason(url)
+        if reason and kind not in ("registry","alternative","explicit_feed"):
+            if url not in skipped:
+                skipped[url]=reason
+                trace.append({"company":vendor["name"],"stage":"candidate_skipped","url":url,"reason":reason,"kind":kind})
+            return False
+        return True
+    def ranked(rows):
+        return window_rank([x for x in rows if trusted(clean_url(x.get("url","")) or "",hosts) and candidate_allowed(clean_url(x.get("url","")) or "", "discovered")],hosts,start,end,cfg.get("benchmark_feature"))
     def search_once(options):
         nonlocal search_calls
         if search_calls>=max(0,int(cfg.get("max_search_calls_per_vendor",2))): return []
         search_calls+=1
         return search(vendor["name"],start,end,hosts,options,usage)
     def finish():
-        trace.append({"company":vendor["name"],"stage":"discovery_metrics","issues":[],"search_calls":search_calls,"planning_calls":planning_calls,"retrieval_attempts":len(health),"accessible_sources":sum(x["status"]=="accessible" for x in health),"source_errors":len(errors),"usage_entries":len(usage)-usage_start,"tokens":sum((x.get("usage") or {}).get("total_tokens") or ((x.get("usage") or {}).get("input_tokens",0) or 0)+((x.get("usage") or {}).get("output_tokens",0) or 0) for x in usage[usage_start:])})
+        trace.append({"company":vendor["name"],"stage":"discovery_metrics","issues":[],"search_calls":search_calls,"planning_calls":planning_calls,"retrieval_attempts":len(health),"accessible_sources":sum(x["status"]=="accessible" for x in health),"source_errors":len(errors),"skipped_candidates":len(skipped),"retrieval_cache_hits":cache_hits,"usage_entries":len(usage)-usage_start,"tokens":sum((x.get("usage") or {}).get("total_tokens") or ((x.get("usage") or {}).get("input_tokens",0) or 0)+((x.get("usage") or {}).get("output_tokens",0) or 0) for x in usage[usage_start:])})
         return findings,health,errors
     def get(url,kind):
+        nonlocal cache_hits
         url=clean_url(url)
         if not url or not trusted(url,hosts) or not medium_scope(url,publications): return None
-        if url in cache: return cache[url]
+        if not candidate_allowed(url,kind): return None
+        if url in cache:
+            cache_hits+=1
+            return cache[url]
         if kind in ("followup","article_fallback") and irrelevant(url): return None
         key=article_key(url)
-        if kind in ("followup","article_fallback") and key in article_cache: return article_cache[key]
+        if kind in ("followup","article_fallback") and key in article_cache:
+            cache_hits+=1
+            return article_cache[key]
         try:
             page=fetch(collector,url,hosts,publications=publications,engineering=engineering) if fetch is retrieve else fetch(collector,url,hosts)
             if not trusted(page["url"],hosts) or not medium_scope(page["url"],publications): raise PermissionError("Unapproved final source")
@@ -170,12 +187,12 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         for seg in vendor["segments"]:
             pages=[]; feed_rows=[]; html_links=[]; attempted={}; known_dated=set()
             def allowed_rows(rows):
-                return [x for x in rows if trusted(x.get("url",""),hosts) and medium_scope(x["url"],publications)]
+                return [x for x in rows if trusted(x.get("url",""),hosts) and medium_scope(x["url"],publications) and candidate_allowed(clean_url(x["url"]) or "", "discovered")]
             def candidates(rows,kind,limit):
                 for entry in rows[:limit]:
                     if listing_url(entry["url"]): continue
                     key=article_key(entry["url"])
-                    if entry.get("published_at"): known_dated.add(key)
+                    if entry.get("published_at") and str(start)<=entry["published_at"]<=str(end): known_dated.add(key)
                     if key in attempted: continue
                     attempted[key]="retrieval_failed"
                     page=get(entry["url"],kind)
@@ -239,10 +256,27 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             except Exception as exc:
                 errors.append({"company":vendor["name"],"segment":seg,**diagnostic(exc,"analysis"),**getattr(exc,"safe_detail",{})})
         return finish()
+    # Collect explicitly configured sources first. Their records do not replace
+    # primary search, but can prove a second search redundant.
+    official={}
+    for seg in vendor["segments"]:
+        pages=[]; links=[]
+        for segment,url,kind in sources:
+            if segment!=seg: continue
+            page=get(url,kind)
+            if not page: continue
+            if page["text"]: pages.append(page)
+            links.extend(page["links"])
+            for feed in page["feeds"]:
+                fp=get(feed,"rss")
+                if fp: links.extend(fp["links"])
+        official[seg]=(pages,links)
+    primary_failed=False
     try:
         hits=search_once({**cfg,"engineering":engineering,"publication_scopes":sorted(publications)})
         trace.append({"company":vendor["name"],"stage":"web_search","urls":[x["url"] for x in hits]})
     except Exception as exc:
+        primary_failed=True
         hits=[]; errors.append({"company":vendor["name"],**diagnostic(exc,"web_search"),**getattr(exc,"safe_detail",{})})
     hits=[x for x in hits if trusted(x["url"],hosts) and medium_scope(x["url"],publications)]
     fallback_used=False; fallback_hits=[]
@@ -259,19 +293,19 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         except Exception as exc:
             errors.append({"company":vendor["name"],**diagnostic(exc,"fallback_search"),**getattr(exc,"safe_detail",{})})
             return []
-    if not any(article_score(x["url"],x["label"])>0 for x in hits):
-        hits=ranked(hits+fallback())
+    weak_initial=not any(article_score(x["url"],x.get("label",""))>0 for x in hits)
     for seg in vendor["segments"]:
-        pages=[]; links=list(hits)
-        for segment,url,kind in sources:
-            if segment!=seg: continue
-            page=get(url,kind)
-            if not page: continue
-            if page["text"]: pages.append(page)
-            links.extend(page["links"])
-            for feed in page["feeds"]:
-                fp=get(feed,"rss")
-                if fp: links.extend(fp["links"])
+        pages,local_links=official[seg]
+        rules=[r for r in cfg.get("release_index_profiles",{}).get(vendor["name"],[]) if r["segment"]==seg]
+        authority=[] if cfg.get("benchmark_feature") or primary_failed or errors else release_index_evidence(pages,rules,start,end)
+        if weak_initial and authority:
+            trace.append({"company":vendor["name"],"segment":seg,"stage":"fallback_search_skipped","reason":"verified_product_release_index","evidence_ids":authority})
+        elif weak_initial:
+            # Preserve the existing fallback budget for vendors without verified
+            # scoped coverage; do not infer completeness from a listing date.
+            fallback()
+        segment_hits=ranked(hits+fallback_hits)
+        links=segment_hits+local_links
         links=[x for x in ranked(links) if medium_scope(x["url"],publications)][:100]
         try:
             if links:
@@ -283,7 +317,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                 if not isinstance(ids,list): ids=[]
                 selected=list(dict.fromkeys(i for i in ids if type(i) is int and 0<=i<min(len(links),30)))[:max(0,int(cfg.get("max_pages_per_source",4)))]
                 # Search hits are independent fallback candidates even when planner chooses none.
-                chosen=ranked(hits+[links[i] for i in selected]+links[:8])
+                chosen=ranked(segment_hits+[links[i] for i in selected]+links[:8])
                 for entry in chosen[:8]:
                     page=get(entry["url"],"followup")
                     if page and page["text"]: pages.append(page)
@@ -305,13 +339,12 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                     page=get(entry["url"],"article_fallback")
                     if page and page["text"]: pages.append(page)
                     # A dated unrelated page must not starve other candidates.
-            if not pages: continue
             records=list({r["evidence_id"]:r for p in pages for r in p.get("evidence",[])
                           if str(start)<=r["published_at"]<=str(end)}.values())[:50]
-            if engineering:
-                before=len(records)
-                records=[r for r in records if engineering_relevant(r["text"])]
-                trace.append({"company":vendor["name"],"segment":seg,"stage":"engineering_relevance","considered":before,"retained":len(records)})
+            # Vendor-level failures conservatively mark all its segments partial.
+            trace.append({"company":vendor["name"],"segment":seg,"stage":"commercial_discovery_coverage",
+                          "status":"partial" if errors and records else "evidence_unavailable" if errors or not pages else "dated_evidence" if records else "no_dated_evidence",
+                          "dated_records":len(records),"accessible_pages":len(pages),"source_errors":len(errors)})
             trace.append({"company":vendor["name"],"segment":seg,"stage":"evidence","records":records})
             if not records: continue
             verified,events=research_facts(vendor["name"],seg,records,start,end,config,ask)
@@ -360,7 +393,7 @@ def main():
     if not any(h["status"]=="accessible" for h in health): state="failed"
     report={"week_start":str(start),"week_end":str(args.end),"status":"draft","execution_status":state,
             "provider":config["provider"],"model":config["model"],"companies_attempted":[v["name"] for v in vendors],
-            "coverage":health,"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"discovery_metrics":[x for x in trace if x.get("stage")=="discovery_metrics"],"findings":findings,"qualification_metrics":quality,"claim_metrics":claim_metrics(trace),"errors":errors,"search_preflight":cfg["search_preflight"],
+            "coverage":health,"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"discovery_metrics":[x for x in trace if x.get("stage")=="discovery_metrics"],"commercial_discovery_coverage":[x for x in trace if x.get("stage")=="commercial_discovery_coverage"],"findings":findings,"qualification_metrics":quality,"claim_metrics":claim_metrics(trace),"errors":errors,"search_preflight":cfg["search_preflight"],
             "notice":"Model-reviewed drafts; verify original sources before publishing. No findings does not establish no releases."}
     out=ROOT/"private_data"; out.mkdir(exist_ok=True)
     for name,obj in {"weekly-digest":report,"qualification-audit":{"metrics":quality,"held":held,"duplicates":duplicates,"raw_findings":raw_findings},"source-health":health,"research-trace":trace,"rejected-findings":rejected,
