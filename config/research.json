@@ -131,6 +131,10 @@
       [
         "Content Personalization",
         "https://docs.developers.optimizely.com/"
+      ],
+      [
+        "Content Personalization",
+        "https://www.optimizely.com/company/press"
       ]
     ],
     "Salesforce": [
@@ -188,6 +192,11 @@
         "url": "https://experienceleague.adobe.com/en/docs/release-notes/experience-cloud/current",
         "product": "Adobe Target"
       }
+    ]
+  },
+  "news_index_sources": {
+    "Optimizely": [
+      "https://www.optimizely.com/company/press"
     ]
   }
 }

@@ -8,7 +8,7 @@ TAXONOMY={
     "Search & Retrieval":r"\b(?:search|retrieval|rerank(?:ing)?|query understanding|semantic ranking|vector search|relevance)\b",
     "Recommendations & Personalization":r"\b(?:recommend(?:ation|ations|er|ers)|personaliz(?:ation|ed)|personalisation|user embeddings|affinity)\b",
     "Agentic Commerce & Tool Interoperability":r"\b(?:webmcp|model context protocol|agentic commerce|ai shopping agents?|storefront tools?|checkout tools?|agent.to.commerce|agent interoperability)\b|\bMCP\b",
-    "Generative & Agentic AI":r"\b(?:generative ai|genai|llms?|large language models?|agentic|rag|retrieval.augmented|ai agents?|shopping assistant|multimodal ai|webmcp|model context protocol|ai shopping agents?)\b",
+    "Generative & Agentic AI":r"\b(?:generative ai|genai|llms?|(?:large |multilingual )?language models?|agentic|rag|retrieval.augmented|ai agents?|shopping assistant|multimodal ai|webmcp|model context protocol|ai shopping agents?)\b",
     "Catalog Intelligence":r"\b(?:catalog(?:ue)?|product attributes?|taxonomy|product enrichment|attribute extraction|product metadata|product option standardization|option mining|product variants?|standard product taxonomy)\b",
     "ML Systems & Infrastructure":r"\b(?:machine learning|ml systems?|feature stores?|model serving|inference|training pipeline|model deployment|embeddings?|neural networks?|inference engine|tree ensembles?|predicate evaluations?|bitmask intersections?)\b",
     "Experimentation & Evaluation":r"\b(?:experimentation|a/b test(?:ing|s)?|evaluation|causal inference|offline metrics|online metrics)\b",

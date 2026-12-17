@@ -6,7 +6,7 @@ from datetime import date
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from urllib.parse import urljoin,urlsplit
-from .evidence import norm,parse_date
+from .evidence import norm,parse_date,DATE_RE
 from .discovery import article_key,clean_url
 
 def feed_date(value):
@@ -34,7 +34,7 @@ NOISE=re.compile(r"(?:^|[\s_-])(?:related|recommended|recommendations|newsletter
 class ArticleHTML(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.stack=[]; self.regions=[]; self.h1=[]; self.meta=[]; self.canon=[]; self.og=[]; self.ld=[]; self.script=None
+        self.stack=[]; self.regions=[]; self.h1=[]; self.meta=[]; self.canon=[]; self.canonical_sources=[]; self.og=[]; self.ld=[]; self.script=None
         self.article_count=0; self.listing_schema=False; self.headings=[]; self.next_article=0; self.structure=[]
     def handle_starttag(self,tag,attrs):
         a=dict(attrs); parent=self.stack[-1] if self.stack else {}
@@ -45,7 +45,7 @@ class ArticleHTML(HTMLParser):
             self.article_count+=1; self.next_article+=1; owner=self.next_article
         explicit=(a.get("itemprop")=="articleBody" or bool(re.search(r"(?:^|[\s_-])(?:article-body|article-content|post-content|post-body|blog-content|blog-post-content|rich-text)(?:$|[\s_-])",a.get("class") or "",re.I)))
         if not hidden and (explicit or tag=="article" or tag=="main") and (region is None or explicit or tag=="article"):
-            region={"kind":"explicit_body" if explicit else tag,"parts":[],"dates":[],"paragraphs":[],"owner":owner,"headings":[],"visible_dates":[],"meta":[]}
+            region={"kind":"explicit_body" if explicit else tag,"parts":[],"dates":[],"paragraphs":[],"owner":owner,"headings":[],"visible_dates":[],"meta":[],"header_dates":[]}
             self.regions.append(region)
         frame={"tag":tag,"hidden":hidden,"region":region,"owner":owner,"heading":tag=="h1" or parent.get("heading",False),"paragraph":None,"heading_parts":None}
         if tag=="h1" and not hidden:
@@ -64,14 +64,28 @@ class ArticleHTML(HTMLParser):
             if k in {"article:published_time","datepublished","publication_date","pubdate","publishdate","dc.date.issued","dcterms.issued","og:published_time","date_published"}:
                 if any(f["tag"]=="head" for f in self.stack): self.meta.append((value,"publication_metadata"))
                 elif not hidden and region is not None: region["meta"].append((value,"publication_metadata"))
-            if k=="og:url" and any(f["tag"]=="head" for f in self.stack): self.canon.append(value)
+            if k=="og:url" and any(f["tag"]=="head" for f in self.stack): self.canon.append(value);self.canonical_sources.append((value,"og:url"))
             if k=="og:type" and any(f["tag"]=="head" for f in self.stack): self.og.append(value.lower())
-        if tag=="link" and "canonical" in (a.get("rel") or "").lower().split(): self.canon.append(a.get("href") or "")
+        if tag=="link" and "canonical" in (a.get("rel") or "").lower().split(): self.canon.append(a.get("href") or "");self.canonical_sources.append((a.get("href") or "","canonical"))
         if tag=="script" and a.get("type")=="application/ld+json": self.script=[]
         if not hidden and region is not None:
             if tag in BLOCK: region["parts"].append("\n")
-            if tag=="time" and (a.get("itemprop")=="datePublished" or "pubdate" in a):
-                region["dates"].append((a.get("datetime") or "","time_publication"))
+            # Explicit publication markers only. Accept marked visible text
+            # when a datetime/content attribute is absent. Never use modified
+            # dates or arbitrary time elements, and retain region ownership.
+            marker=(a.get("itemprop") or "").lower()=="datepublished" or tag=="time" and "pubdate" in a
+            css=(a.get("class") or "").lower().split()
+            marked_class=tag in ("time","span","div","p") and bool(set(css)&{"published-date","publication-date","date-published","publish-date"})
+            if tag!="meta" and (marker or marked_class):
+                value=a.get("datetime") or a.get("content") or ""
+                primary_header=region["kind"]=="main" and self.article_count==0 and len(region["headings"])==1
+                if value:
+                    item=(value,"time_publication" if tag=="time" else "publication_metadata")
+                    region["dates"].append(item)
+                    if primary_header: region["header_dates"].append(item)
+                elif tag not in VOID:
+                    frame["publication_text"]=[]
+                    frame["primary_header_marker"]=primary_header
         if tag not in VOID: self.stack.append(frame)
     def handle_startendtag(self,tag,attrs):
         self.handle_starttag(tag,attrs)
@@ -84,12 +98,22 @@ class ArticleHTML(HTMLParser):
         i=next((i for i in range(len(self.stack)-1,-1,-1) if self.stack[i]["tag"]==tag),None)
         if i is None: return
         frame=self.stack[i];del self.stack[i:]
+        if frame.get("publication_text") is not None and not frame["hidden"] and frame["region"] is not None:
+            value=norm("".join(frame["publication_text"]))
+            # Only a standalone exact date or explicitly published label;
+            # reject compound content and updated/modified text.
+            if re.fullmatch(r"(?:Published(?: on)?\s*:?\s*)?"+DATE_RE.pattern,value,re.I):
+                item=(value,"visible_date_heading")
+                frame["region"]["dates"].append(item)
+                if frame.get("primary_header_marker"): frame["region"]["header_dates"].append(item)
         if not frame["hidden"] and frame["region"] is not None and tag in BLOCK: frame["region"]["parts"].append("\n")
     def handle_data(self,data):
         if self.script is not None: self.script.append(data)
         if not self.stack: return
         f=self.stack[-1]
         if f["hidden"]: return
+        for frame in self.stack:
+            if frame.get("publication_text") is not None: frame["publication_text"].append(data)
         if f["heading"]: self.h1.append(data)
         if f["heading_parts"] is not None: f["heading_parts"].append(data)
         if f["region"] is not None: f["region"]["parts"].append(data)
@@ -122,6 +146,18 @@ def article_records(url,html):
     p=ArticleHTML();p.feed(html)
     if any(not same_article(url,urljoin(url,c)) for c in p.canon if c):
         diag["canonical_conflict_count"]=sum(bool(c and not same_article(url,urljoin(url,c))) for c in p.canon)
+        base=urlsplit(url)
+        diag["canonical_conflicts"]=[]
+        for value,origin in p.canonical_sources[:8]:
+            if not value: continue
+            try:
+                target=urlsplit(urljoin(url,value))
+                if same_article(url,target.geturl()): continue
+                diag["canonical_conflicts"].append({"origin":origin,"same_host":target.hostname==base.hostname,
+                    "same_path":target.path==base.path,"same_leaf":target.path.rstrip("/").split("/")[-1]==base.path.rstrip("/").split("/")[-1],
+                    "query_differs":target.query!=base.query,"target_path_fingerprint":hashlib.sha256(target.path.encode()).hexdigest()[:16]})
+            except ValueError:
+                diag["canonical_conflicts"].append({"origin":origin,"invalid_target":True})
         diag["issues"].append("canonical_identity_conflict");return [],diag
     nodes=[n for x in p.ld for n in ld_nodes(x)]
     matched=[]; unidentified=[]; primary_collection=0; secondary_collection=0; foreign_articles=0
@@ -201,6 +237,13 @@ def article_records(url,html):
         for other in p.regions:
             if other is not region and other["kind"]=="article" and other["owner"]==region["owner"]:
                 candidates+=other["dates"]+other["meta"]
+    # Some renderers place a marked publication date with the unique
+    # primary heading in main, outside the single article-body region.
+    # Never use sibling article dates or unmarked page dates.
+    if region["kind"]!="main" and p.article_count==1 and len(headings)==1 and p.canon and "article" in p.og:
+        main_headers=[r for r in p.regions if r["kind"]=="main" and r["owner"] is None and len(r["headings"])==1 and norm("".join(r["headings"][0]))==title and region_info(r)[1]<200]
+        if len(main_headers)==1:
+            candidates+=main_headers[0]["header_dates"]
     for n in matched:
         if isinstance(n.get("datePublished"),str): candidates.append((n["datePublished"],"json_ld_publication"))
     if not candidates:

@@ -1,0 +1,49 @@
+name: Source reliability replay
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - 'intel/source_reliability_replay.py'
+      - '.github/workflows/source-reliability-replay.yml'
+      - 'intel/facts.py'
+      - 'intel/articles.py'
+      - 'intel/engineering.py'
+      - 'intel/extraction_coverage.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/phase9-2-1-source-reliability')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+      QUALIFICATION_CHALLENGER_MODEL: ${{ vars.QUALIFICATION_CHALLENGER_MODEL }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v
+      - name: Download pinned weekly evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/17039376484/zip > /tmp/previous.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/17103610993/zip > /tmp/current.zip
+      - name: Replay reviewed evidence with bounded LLM review and qualification
+        run: python -m intel.source_reliability_replay --previous /tmp/previous.zip --current /tmp/current.zip
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: source-reliability-replay
+          path: private_data/source-reliability-replay/
+          retention-days: 30
