@@ -1,0 +1,19 @@
+{
+  "dfac67cfd6fc044198cae539e": ["positive", "Dated Search release explicitly documents internal stability/performance changes."],
+  "d20a34d59c96188c64260a6f5": ["positive", "Flutter SDK release explicitly changes version requirements and native dependencies."],
+  "d3f1dc3d4e18fb4965b1b8a9e": ["positive", "Native iOS SDK 5.2.0 update, repository installation and dependency fixes."],
+  "d575c048b12ba635cebafd9d0": ["ambiguous", "Existing Discovery MCP and UCP support are described without explicit introduction timing."],
+  "d5d043ed3df7cadcd3d49cc5e": ["positive", "New Security page and relocation of SSO/BYOK settings."],
+  "dc76cf479bca31cef4cd77887": ["positive", "Same Security page development as other Coveo source; duplicate, not a separate event."],
+  "d8fc60b22146adbec0fb5635d": ["negative", "Image creation/editing launch, not a documented monitored search/discovery capability."],
+  "d47e62d65ffb0636340af4577": ["negative", "Business and usage statistics, not a new product change."],
+  "d7cc020658f1028dbb4cbaa64": ["negative", "Conceptual definition of AI-ready data and general guidance, not an implementation."],
+  "d2037af23defdcb4286f1ea9c": ["negative", "Existing enterprise data service and market complexity description, no explicit new implementation."],
+  "dea44e32987e40ff7d160f2aa": ["positive", "Dated Adobe Target 26.12.2 release under exact product scope."],
+  "db9b1e489ea6632b6b88f0b32": ["positive", "Documented model optimization and technical benchmark on Variation Development Agent."],
+  "d1122a3cb45862f2b928ae8c6": ["negative", "Surveyed 300 leaders; self-reported estimated reuse and respondent reports, no product change or executed technical experiment."],
+  "deb09345a70ca813cf4bb1cba": ["negative", "Existing experimentation guardrail integration and guidance, no new feature."],
+  "d11a35afe2bf20534b960ab7d": ["negative", "Existing product suitability recommendation, not dated introduction."],
+  "d5f4834295c9a4856b562c9cf": ["negative", "Existing product comparison and suitability statement."],
+  "d2d427991bb44f90e46d68b14": ["positive", "Documented Rust rewrite, incremental Envoy cutover and technical implementation."]
+}

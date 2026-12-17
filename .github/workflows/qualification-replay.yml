@@ -9,6 +9,10 @@ on:
       - 'config/qualification_scope.json'
       - 'tests/test_qualification_calibration.py'
       - 'intel/qualification_replay.py'
+      - 'intel/qualification_weekly_replay.py'
+      - 'intel/weekly_qualification_labels.json'
+      - 'tests/test_research_classification.py'
+      - 'tests/fixtures/qualification_weekly_20261213.json'
       - 'tests/test_qualification.py'
       - '.github/workflows/qualification-replay.yml'
 permissions:
@@ -17,7 +21,7 @@ permissions:
 jobs:
   replay:
     # One feature-branch validation; other PRs never run paid replay.
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/phase9-1-1-qualification-reliability' || github.head_ref == 'fix/phase9-1-2-coveo-replay' || github.head_ref == 'feature/phase9-1-3-semantic-calibration'))
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/phase9-1-1-qualification-reliability' || github.head_ref == 'fix/phase9-1-2-coveo-replay' || github.head_ref == 'feature/phase9-1-3-semantic-calibration' || github.head_ref == 'feature/phase9-1-4-research-classification'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -36,13 +40,18 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -v
       - name: Download captured private evidence
+        id: baseline
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api repos/${{ github.repository }}/actions/artifacts/16887789506/zip > /tmp/qualification-baseline.zip
           gh api repos/${{ github.repository }}/actions/artifacts/17035646457/zip > /tmp/qualification-previous.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/17039376484/zip > /tmp/qualification-weekly.zip
       - name: Replay isolated evidence
         run: python -m intel.qualification_replay --artifact /tmp/qualification-baseline.zip --previous-artifact /tmp/qualification-previous.zip
+      - name: Replay weekly captured evidence
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
+        run: python -m intel.qualification_weekly_replay --artifact /tmp/qualification-weekly.zip
       - uses: actions/upload-artifact@v6
         if: always()
         with:

@@ -13,7 +13,7 @@ EVENT=re.compile(r"\b(?:introduc(?:e[ds]?|ing)|launch(?:es|ed|ing)?|announc(?:e[
                  r"adds?|added|removes?|removed|(?:have|has|were|was) (?:moved|relocated)|"
                  r"improv(?:ed|ements?)|enhanc(?:ed|ements?)|rewrit(?:e|es|ing)|rewrote|"
                  r"implemented|deployed|migrated|built|conducted (?:an? )?(?:experiment|study|evaluation)|replaced|we (?:propose|tested|ran|measured|evaluated)|"
-                 r"joint testing|achieved a [\d.]+%|beta|general availability)\b|\b\d+\.\d+\.\d+\s*:",re.I)
+                 r"joint testing|randomly assigned|ran (?:an? )?(?:a/b test|controlled experiment|technical benchmark)|achieved a [\d.]+%|beta|general availability)\b|\b\d+\.\d+\.\d+\s*:",re.I)
 HYPOTHETICAL=re.compile(r"\b(?:for example|hypothetically|imagine that|suppose that|could potentially)\b",re.I)
 # A concrete conflicting domain is required; these are not general keyword
 # allowlists. Other candidates still undergo both semantic reviews.
@@ -34,6 +34,48 @@ def change_signal(text):
             return True
     return False
 
+# Observational research is not a product development merely because it is
+# newly published. Require explicit self-report methodology and observation
+# evidence across the candidate, not the presence of the word "survey".
+SURVEY_METHOD=re.compile(r"\b(?:surveyed\s+(?:[\d,]+|business|customers?|users?|leaders?|employees?|respondents|participants)|"
+                         r"survey of\s+(?:[\d,]+|business|customers?|users?|leaders?|employees?|respondents|participants)|"
+                         r"survey respondents|survey participants|respondents to (?:the|a) survey|"
+                         r"polled\s+(?:[\d,]+|customers?|users?|leaders?)|self-reported|"
+                         r"interviewed\s+(?:[\d,]+|customers?|users?|leaders?|participants))\b",re.I)
+SELF_REPORT=re.compile(r"\b(?:respondents|participants|leaders|customers|users|employees|teams|executives)\s+"
+                       r"(?:estimate|say|said|reported|report|believe|indicated|expect|think|answered)\b|"
+                       r"\b(?:\d+(?:\.\d+)?%|a third|one-third|half|a quarter)\s+(?:say|said|report|reported|believe|estimate)\b|"
+                       r"\b(?:self-reported|surveyed|survey respondents|survey participants|survey results|poll results|interviewed)\b",re.I)
+# Evidence of an actual intervention, shipped change or technical evaluation
+# defeats a survey-only hold. It does not itself qualify a mixed candidate.
+INTERVENTION=re.compile(r"\b(?:randomly assigned|randomized controlled|randomised controlled|"
+                        r"ran (?:an? )?(?:a/b test|controlled experiment|technical benchmark)|"
+                        r"joint testing|tested [^.!?]{1,100} against (?:a |the |our )?(?:baseline|control|previous)|"
+                        r"compared [^.!?]{1,100} against (?:a |the |our )?(?:baseline|control|previous)|"
+                        r"(?:we|our team|engineers)\s+(?:built|implemented|deployed|released|launched|introduced|rewrote|migrated)\b(?!\s+(?:a |an |the |our )?(?:survey|poll|questionnaire|interview))|"
+                        r"(?:release|version)\s+\d+(?:\.\d+)+|\d+\.\d+\.\d+\s*:|"
+                        r"now supports|now available|new (?:sdk|endpoint|api|connector|feature)|"
+                        r"we propose (?:a |an )?(?:new |novel )?(?:technical |engineering )?(?:algorithm|method|framework|protocol))\b",re.I)
+
+def observational_research(f):
+    """Hold explicit survey/self-report-only candidates; no vendor/ID labels.
+    
+    Every change must be source-linked to observational evidence. A concrete
+    intervention in any change leaves the candidate for semantic review.
+    """
+    spans={s["id"]:s["text"] for s in f["verified_evidence_spans"]}
+    changes=[c for c in f["verified_claims"] if c["kind"]=="change"]
+    linked=[[s for s in c["span_ids"] if s in spans] for c in changes]
+    if not linked or any(not ids for ids in linked): return None
+    ids=list(dict.fromkeys(s for group in linked for s in group))
+    method=[s for s in ids if SURVEY_METHOD.search(spans[s])]
+    evidence=[s for s in ids if SELF_REPORT.search(spans[s])]
+    if not method or not evidence: return None
+    if not all(any(s in evidence or s in method for s in group) for group in linked): return None
+    if any(INTERVENTION.search(spans[s]) and change_signal(spans[s]) for s in ids): return None
+    return {"axis":"novelty","kind":"research_observation","reason":"source_observational_research_not_development",
+            "examined_span_ids":ids,"methodology_span_ids":method,"observation_span_ids":evidence}
+
 def profile(f,config):
     # Scope profiles identify monitored products, not excluded names.
     # Only product-specific monitoring needs an exact identity constraint.
@@ -53,6 +95,8 @@ def gate(f,config):
     No labels, development IDs, vendor-name exclusions, external retrieval,
     or first-round model verdicts are used in deciding the gate.
     """
+    research=observational_research(f)
+    if research: return research
     spans={s["id"]:s["text"] for s in f["verified_evidence_spans"]}
     changes=[c for c in f["verified_claims"] if c["kind"]=="change"]
     products=[c for c in f["verified_claims"] if c["kind"]=="product"]
