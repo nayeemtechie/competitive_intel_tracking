@@ -1,0 +1,433 @@
+{
+  "run_id": 49878753630,
+  "artifact_id": 17039376484,
+  "week_start": "2026-12-07",
+  "week_end": "2026-12-13",
+  "release_records": [
+    {
+      "evidence_id": "89abb7760faa0f76d8618890",
+      "source_url": "https://experienceleague.adobe.com/en/docs/release-notes/experience-cloud/current",
+      "published_at": "2026-12-11",
+      "date_quote": "December 11, 2026",
+      "date_origin": "visible_date_heading",
+      "text": "December 11, 2026\nAdobe Target\nAdobe Target release notes\n26.12.2: Actionable priorities: centralize account decisions, live-test actions, high-traffic locations, unused personalization capabilities, and unused audiences (December 11)\n26.12.2: AI Insights activity-status banners show test, recommendation, and warning status for eligible manual A/B activities (December 11)\n26.12.2: improved Recommendations feed-upload diagnostics, including a test connection, failed-item reasons, upload history, and Coworker help (December 11)\n26.12.2: fixed segment details overlapping in the side panel of automated segment reports (December 11)\n26.12.1: Ask Coworker menu on each audience in the Audiences library and each code offer in the Offers library\n26.11.1: Coworker entry points in the Activities list: a Review my live tests button and an Ask Coworker menu on each activity\nTutorials and support articles"
+    },
+    {
+      "evidence_id": "7130c9f8317b6c364232165d",
+      "source_url": "https://experienceleague.adobe.com/en/docs/release-notes/experience-cloud/current",
+      "published_at": "2026-12-10",
+      "date_quote": "December 10, 2026",
+      "date_origin": "visible_date_heading",
+      "text": "December 10, 2026\nCX Enterprise Coworker\nCX Enterprise Coworker release notes\nManage credits: administrators can view contracted, available, and consumed credits, monitor organization and individual usage, and set monthly credit limits (December 10)\nGlobal readiness: use Coworker in supported languages and localize text and rich text for target markets (December 7)\nCoworker Chat: feature enhancements and fixes, listed in the Experience Platform release notes"
+    }
+  ],
+  "error_cases": [
+    {
+      "company": "Algolia",
+      "url": "https://www.algolia.com/algolia-logo-pack.zip  ",
+      "kind": "followup",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "ValueError",
+      "reason": "Unsupported content type"
+    },
+    {
+      "company": "Algolia",
+      "url": "https://www.algolia.com/de/algolia-logo-pack.zip",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "ValueError",
+      "reason": "Unsupported content type"
+    },
+    {
+      "company": "Algolia",
+      "url": "https://www.algolia.com/de/files/live/sites/algolia-assets/files/codeexchangeicons/model-image/slack-like-autocomplete.avif",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "ValueError",
+      "reason": "Unsupported content type"
+    },
+    {
+      "company": "Zoovu",
+      "url": "https://zoovu.com/assets/wb-information_en.pdf",
+      "kind": "followup",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "PermissionError",
+      "reason": "Source blocked by access policy"
+    },
+    {
+      "company": "Rezolve Ai",
+      "url": "https://rezolve.com/wp-content/uploads/2026/11/Rezolve-Investor-Deck-November-2026.pdf",
+      "kind": "followup",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "ValueError",
+      "reason": "Unsupported content type"
+    },
+    {
+      "company": "Insider One",
+      "url": "https://insiderone.com/assets/media/2026/07/eps.pdf",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "ValueError",
+      "reason": "Unsupported content type"
+    },
+    {
+      "company": "MoEngage",
+      "url": "https://www.moengage.com/comments/feed/",
+      "kind": "rss",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 410
+    }
+  ],
+  "non_skippable_error_cases": [
+    {
+      "company": "Algolia",
+      "url": "https://changelog.algolia.com/",
+      "kind": "registry",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "RedirectBlocked",
+      "reason": "Redirect target not approved or HTTPS required",
+      "source_host": "changelog.algolia.com",
+      "target_host": "announcekit.co",
+      "target_scheme": "https",
+      "robots_request": true
+    },
+    {
+      "company": "Algolia",
+      "url": "https://changelog.algolia.com/date/2026/10",
+      "kind": "followup",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "RedirectBlocked",
+      "reason": "Redirect target not approved or HTTPS required",
+      "source_host": "changelog.algolia.com",
+      "target_host": "announcekit.co",
+      "target_scheme": "https",
+      "robots_request": true
+    },
+    {
+      "company": "Bloomreach",
+      "url": "https://www.bloomreach.com/en/products/updates",
+      "kind": "registry",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Bloomreach",
+      "url": "https://www.bloomreach.com/en/news/2026/bloomreach-transforms-customer-conversation-into-ecommerce-insight-with-conversational-agent/",
+      "kind": "followup",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Constructor",
+      "url": "https://releases.constructor.io/",
+      "kind": "registry",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "RedirectBlocked",
+      "reason": "Redirect target not approved or HTTPS required",
+      "source_host": "releases.constructor.io",
+      "target_host": "releases.constructor.com",
+      "target_scheme": "https",
+      "robots_request": true
+    },
+    {
+      "company": "Coveo",
+      "url": "https://www.coveo.com/blog/",
+      "kind": "alternative",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "ValueError",
+      "reason": "Insufficient extracted content"
+    },
+    {
+      "company": "Lucidworks",
+      "url": "https://lucidworks.com/",
+      "kind": "registry",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Lucidworks",
+      "url": "https://doc.lucidworks.com/",
+      "kind": "alternative",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "TimeoutError"
+    },
+    {
+      "company": "Lucidworks",
+      "url": "https://lucidworks.com/news-press",
+      "kind": "followup",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Lucidworks",
+      "url": "https://lucidworks.com/platform/ai-agents",
+      "kind": "followup",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Rezolve Ai",
+      "url": "https://support.rezolve.com/hc/en-us",
+      "kind": "alternative",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Algonomy",
+      "url": "https://algonomy.com/",
+      "kind": "registry",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "URLError",
+      "reason": "Network or TLS failure"
+    },
+    {
+      "company": "Mastercard Dynamic Yield",
+      "url": "https://support.dynamicyield.com/",
+      "kind": "registry",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Mastercard Dynamic Yield",
+      "url": "https://support.dynamicyield.com/hc/en-us/articles/360037790693-New-Releases",
+      "kind": "alternative",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Mastercard Dynamic Yield",
+      "url": "https://www.dynamicyield.com/",
+      "kind": "alternative",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "RedirectBlocked",
+      "reason": "Redirect target not approved or HTTPS required",
+      "source_host": "www.dynamicyield.com",
+      "target_host": "www.mastercard.com",
+      "target_scheme": "https",
+      "robots_request": false
+    },
+    {
+      "company": "Mastercard Dynamic Yield",
+      "url": "https://support.dynamicyield.com/hc/en-us/articles/31141618753949-Experience-Search-A-New-Approach-to-Discovery",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Mastercard Dynamic Yield",
+      "url": "https://support.dynamicyield.com/hc/en-us/articles/360010686157-Experience-APIs-Overview",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Mastercard Dynamic Yield",
+      "url": "https://support.dynamicyield.com/hc/en-us/articles/360014180617-NextML-Algorithm-Deep-Learning-Recommendations",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Mastercard Dynamic Yield",
+      "url": "https://support.dynamicyield.com/hc/en-us/articles/360022557954-Client-side-Recommendation-APIs",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Mastercard Dynamic Yield",
+      "url": "https://support.dynamicyield.com/hc/en-us/articles/360022558534-Understanding-Dynamic-Yield-s-Impact-on-SEO-and-AI-Search",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Mastercard Dynamic Yield",
+      "url": "https://support.dynamicyield.com/hc/en-us/articles/360038581394-Product-Feed",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Mastercard Dynamic Yield",
+      "url": "https://support.dynamicyield.com/hc/en-us/articles/40013630414109-Personalized-Algorithms",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Optimizely",
+      "url": "https://docs.developers.optimizely.com/",
+      "kind": "alternative",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "RedirectBlocked",
+      "reason": "Redirect target not approved or HTTPS required",
+      "source_host": "docs.developers.optimizely.com",
+      "target_host": "docs.optimizely.com",
+      "target_scheme": "https",
+      "robots_request": true
+    },
+    {
+      "company": "Salesforce",
+      "url": "https://help.salesforce.com/",
+      "kind": "registry",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "ValueError",
+      "reason": "Insufficient extracted content"
+    },
+    {
+      "company": "Salesforce",
+      "url": "https://help.salesforce.com/s/articleView?id=release-notes.rn_change_log.htm&language=en_US&type=5",
+      "kind": "alternative",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "ValueError",
+      "reason": "Insufficient extracted content"
+    },
+    {
+      "company": "SAP Emarsys / Engagement Cloud",
+      "url": "https://emarsys.com/",
+      "kind": "registry",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "SAP Emarsys / Engagement Cloud",
+      "url": "https://help.sap.com/",
+      "kind": "alternative",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "PermissionError",
+      "reason": "Source blocked by access policy"
+    },
+    {
+      "company": "SAP Emarsys / Engagement Cloud",
+      "url": "https://emarsys.com/learn/blog/",
+      "kind": "alternative",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "SAP Emarsys / Engagement Cloud",
+      "url": "https://emarsys.com/learn/blog/sap-engagement-cloud-q2-2026-release/",
+      "kind": "followup",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "SAP Emarsys / Engagement Cloud",
+      "url": "https://emarsys.com/learn/blog/sap-engagement-cloud-q4-2026-release/",
+      "kind": "followup",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Monetate",
+      "url": "https://docs.monetate.com/docs/use-machine-learning-to-enhance-testing",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "RedirectBlocked",
+      "reason": "Redirect target not approved or HTTPS required",
+      "source_host": "docs.monetate.com",
+      "target_host": "monetate.com",
+      "target_scheme": "https",
+      "robots_request": false
+    },
+    {
+      "company": "Monetate",
+      "url": "https://docs.monetate.com/docs/utilize-machine-learning-for-enhanced-testing",
+      "kind": "article_fallback",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "RedirectBlocked",
+      "reason": "Redirect target not approved or HTTPS required",
+      "source_host": "docs.monetate.com",
+      "target_host": "monetate.com",
+      "target_scheme": "https",
+      "robots_request": false
+    },
+    {
+      "company": "DoorDash Engineering",
+      "url": "https://doordash.engineering/blog/rss",
+      "kind": "explicit_feed",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "DoorDash Engineering",
+      "url": "https://careersatdoordash.com/engineering-blog/",
+      "kind": "registry",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 403
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/feed/",
+      "kind": "explicit_feed",
+      "status": "error",
+      "stage": "source_fetch",
+      "error_type": "HTTPError",
+      "http_status": 404
+    }
+  ]
+}
