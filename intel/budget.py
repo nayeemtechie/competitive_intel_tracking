@@ -100,7 +100,7 @@ class Budget:
         for k, v in {"attempts":1,"input_tokens":inp,"output_tokens":out,"web_tool_calls":web,
                      "estimated_cost_usd":cost,"estimated_usage_attempts":int(estimated)}.items():
             row[k] += v
-        return {"input_tokens":inp,"output_tokens":out,"web_tool_calls":web,"estimated_cost_usd":cost,"usage_estimated":estimated}
+        return {"input_tokens":inp,"output_tokens":out,"billable_web_tool_calls_estimate":web,"estimated_cost_usd":cost,"usage_estimated":estimated}
 
     def report(self):
         return {"limits":{k:v for k,v in self.policy.items() if k != "rates_usd"},

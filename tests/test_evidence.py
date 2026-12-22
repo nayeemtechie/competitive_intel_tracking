@@ -44,10 +44,8 @@ class EvidenceTests(unittest.TestCase):
     @patch.dict("os.environ",{"OPENAI_API_KEY":"fake","SEARCH_PROVIDER":"openai"})
     @patch("intel.hybrid.request_json")
     def test_preflight(self,request):
-        request.return_value={"output":[{"type":"web_search_call","status":"completed"}]}
-        self.assertEqual(search_preflight({"search_provider":"openai","search_model":"gpt-4.1-mini"},[])["status"],"ok")
-        request.return_value={"output":[]}
-        self.assertEqual(search_preflight({"search_provider":"openai","search_model":"gpt-4.1-mini"},[])["status"],"failed")
+        self.assertEqual(search_preflight({"search_provider":"openai","search_model":"gpt-4.1-mini"},[])["status"],"deferred")
+        request.assert_not_called()
     def test_safe_errors(self):
         detail=safe_api_error(b'{"error":{"code":"unsupported_parameter","param":"max_tool_calls","message":"secret-value"}}')
         self.assertEqual(detail["api_error_param"],"max_tool_calls")

@@ -87,6 +87,6 @@ class CostGovernanceTests(unittest.TestCase):
         self.assertIn("30 2 * * 1",(ROOT/".github/workflows/weekly.yml").read_text())
         for p in (ROOT/".github/workflows").glob("*replay.yml"):
             self.assertNotIn("pull_request:",p.read_text())
-        ci=(ROOT/".github/workflows/offline-regression.yml").read_text()
+        ci=(ROOT/".github/workflows/ci.yml").read_text()
         self.assertIn("pull_request:",ci);self.assertNotIn("secrets.",ci)
         self.assertIn("intel.offline_tests",ci)

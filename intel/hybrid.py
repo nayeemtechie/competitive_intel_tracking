@@ -301,9 +301,9 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             if hints: trace.append({"company":vendor["name"],"segment":seg,"stage":"history_discovery","urls":[x["url"] for x in hints]})
         if cfg.get("deterministic_first"):
             for entry in ranked(links)[:8]:
-                page=get(entry["url"],"followup")
-                if page and page["text"] and all(p["url"]!=page["url"] for p in pages):
-                    pages.append(page)
+                # Prefetch deterministically, but preserve the prior candidate
+                # ordering and evidence cap when independent search is needed.
+                get(entry["url"],"followup")
         official[seg]=(pages,links)
     primary_failed=False
     # Only an explicitly configured, dated product release index can replace
