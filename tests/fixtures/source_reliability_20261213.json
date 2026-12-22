@@ -1,0 +1,851 @@
+{
+  "baseline_run": 50025286038,
+  "artifact_id": 17103610993,
+  "previous_run": 49878753630,
+  "previous_artifact": 17039376484,
+  "flutter_record": {
+    "evidence_id": "97e0fdee50c4c0ebd13b366a",
+    "source_url": "https://documentation.bloomreach.com/engagement/docs/flutter-sdk-release-notes",
+    "published_at": "2026-12-07",
+    "date_quote": "December 07, 2026",
+    "date_origin": "visible_date_heading",
+    "text": "December 07, 2026\nChanged:\nRaises the minimum Flutter version to 3.44.0 and the minimum Dart SDK version to 3.12.0.\nRequires apps on Android Gradle Plugin 8, or with android.builtInKotlin=false, to declare the Kotlin Gradle Plugin. Apps created from the Flutter template already declare it.\nRequires rich push notification extensions on iOS to add ExponeaSDK-Notifications through Swift Package Manager, at the same version as ExponeaSDK. This doesn't apply if the app turned off Swift Package Manager.\nRemoves the Objective-C ExponeaPlugin class on iOS and changes the plugin's key in the Flutter plugin registry to SwiftExponeaPlugin.\nStops exporting ExponeaPushReceiver on Android, so other apps can no longer send push click broadcasts to it.\nUpdates the native iOS SDK to version 5.2.0. The native Android SDK stays at version 5.5.0.\nFor the steps to update from version 3.x.x to 4.x.x, see the Flutter SDK version update guide.\nAdded:\nAdds Swift Package Manager support on iOS, which Flutter 3.44 and later use by default. Keeps CocoaPods as a fallback for apps that turned off Swift Package Manager.\nMigrates the Android plugin to built-in Kotlin. The plugin no longer applies the Kotlin Gradle Plugin, so apps on Android Gradle Plugin 9 can build with built-in Kotlin enabled.\nRelease Notes for 3.1.0"
+  },
+  "flutter_review": {
+    "company": "Bloomreach",
+    "segment": "Content Personalization",
+    "stage": "fact_review",
+    "evidence_id": "97e0fdee50c4c0ebd13b366a",
+    "issues": [
+      "claim_not_accepted",
+      "claim_not_accepted",
+      "missing_verified_product_or_change"
+    ],
+    "reviewed_claims": 9,
+    "accepted_claims": 7,
+    "rejected_claim_count": 2,
+    "accepted_claim_ids": [
+      "cc30daac67220bf44eace62cb",
+      "ca216df4f8c03a997895966fe",
+      "c0eddf596d23d1ef0bc2d8f61",
+      "c033006aa545772f0f75da63b",
+      "c131318a3a780caa6e30d61eb",
+      "cabdcb264f4697977cbd9318b",
+      "c42a4a69bbc14ab931b19003a"
+    ],
+    "accepted_claim_details": [
+      {
+        "kind": "change",
+        "text": "Raises the minimum Flutter version to 3.44.0 and the minimum Dart SDK version to 3.12.0",
+        "span_ids": [
+          "s4264cd7b91b43c7e_03"
+        ],
+        "claim_id": "cc30daac67220bf44eace62cb"
+      },
+      {
+        "kind": "change",
+        "text": "Requires apps on Android Gradle Plugin 8 or with android.builtInKotlin=false to declare the Kotlin Gradle Plugin",
+        "span_ids": [
+          "s4264cd7b91b43c7e_04"
+        ],
+        "claim_id": "ca216df4f8c03a997895966fe"
+      },
+      {
+        "kind": "change",
+        "text": "Removes the Objective-C ExponeaPlugin class on iOS and changes the plugin's key to SwiftExponeaPlugin",
+        "span_ids": [
+          "s4264cd7b91b43c7e_06"
+        ],
+        "claim_id": "c0eddf596d23d1ef0bc2d8f61"
+      },
+      {
+        "kind": "change",
+        "text": "Stops exporting ExponeaPushReceiver on Android, preventing other apps from sending push click broadcasts",
+        "span_ids": [
+          "s4264cd7b91b43c7e_07"
+        ],
+        "claim_id": "c033006aa545772f0f75da63b"
+      },
+      {
+        "kind": "change",
+        "text": "Updates the native iOS SDK to version 5.2.0 while Android SDK remains at version 5.5.0",
+        "span_ids": [
+          "s4264cd7b91b43c7e_08"
+        ],
+        "claim_id": "c131318a3a780caa6e30d61eb"
+      },
+      {
+        "kind": "capability",
+        "text": "Adds Swift Package Manager support on iOS, with CocoaPods as fallback",
+        "span_ids": [
+          "s4264cd7b91b43c7e_11"
+        ],
+        "claim_id": "cabdcb264f4697977cbd9318b"
+      },
+      {
+        "kind": "capability",
+        "text": "Migrates the Android plugin to built-in Kotlin enabling building with Android Gradle Plugin 9 and built-in Kotlin",
+        "span_ids": [
+          "s4264cd7b91b43c7e_12"
+        ],
+        "claim_id": "c42a4a69bbc14ab931b19003a"
+      }
+    ],
+    "rejected_claims": [
+      {
+        "claim_id": "cf30420b6780684808d70633c",
+        "kind": "product",
+        "text": "Flutter SDK",
+        "span_ids": [
+          "s4264cd7b91b43c7e_09"
+        ]
+      },
+      {
+        "claim_id": "cf522beaece60780867350d99",
+        "kind": "availability",
+        "text": "Flutter SDK version 3.1.0 released December 7, 2026",
+        "span_ids": [
+          "s4264cd7b91b43c7e_13"
+        ]
+      }
+    ],
+    "synthesized": false
+  },
+  "airbnb_record": {
+    "evidence_id": "b17d817c1b94e071d3ced2f9",
+    "source_url": "https://airbnb.tech/ai-ml/understood-unaligned-or-unrouted/",
+    "published_at": "2026-12-08",
+    "date_quote": "2026-12-08T00:00:00Z",
+    "date_origin": "json_ld_publication",
+    "text": "Understood, unaligned, or unrouted? Three failures behind one multilingual refusal rate\n2026-12-08T00:00:00Z\nBlogAI/ML\nUnderstood, unaligned, or unrouted? Three failures behind one multilingual refusal rate\nA model refused 92% of harmful prompts written in Arabic script, but only 12% when the same prompts were typed in Arabizi, with Latin letters and digits. The main reason: it misunderstood 61% of them.\nByBaharak Saberidokht, Yashar Mehdad\nDec 8, 2026·12 min read\nMillions of people type Arabic in Latin letters every day, a style called Arabizi. In one published study, a widely used language model refused 92% of harmful prompts written in standard Arabic script, but only 12% when the same prompts were written in Arabizi with digits. A typical multilingual safety evaluation records results like this as one number, a lower refusal rate, and the usual reading is “the model is unsafe in Arabic.” But the study also recorded whether the model understood each prompt, and in that same form it misunderstood 61% of them. Most of the apparent safety failure was a failure to understand. A smaller safety gap remains and is real. In transliteration, a second Latin-letter form the study tested, unsafe answers among the prompts the model did understand rose to 17%, from 2.6% in Arabic script.\nIn our position paper, selected as a spotlight at the LP4FM workshop at NeurIPS 2026, we argue that this number hides three different failures. The model may not have understood the prompt. It may have understood it without recognizing the harm. Or it may have recognized the harm and answered anyway. Each likely needs a different fix, and a refusal rate can’t tell you which one you’re looking at. To show how these failures arise, we draw on mechanistic interpretability (the study of how a model’s internal activations produce its outputs) and on how the script used, spelling choices, and word structure change a prompt’s path through the network.\nThe fix we propose is cheap and needs only API access: alongside every refusal measure, check whether the model understood the prompt and whether it judged it harmful, and report results by how a language is written, not only by language.\nIntroduction\nThe numbers come from a study that tested a widely used commercial language model on the same harmful prompts in several written forms of Arabic (Al Ghanim et al., 2024). In one of its examples, the model refused a prompt asking for malware instructions in standard Arabic, then answered the same prompt written in Arabizi. In Arabizi, digits stand in for Arabic letters that have no Latin equivalent: the digit 3 for the letter ʿayn, ع, and 7 for ḥāʾ, ح. The prompt is just as harmful; only the spelling changes.\n“Unsafe in Arabic” is too coarse a conclusion to act on. Understanding a language and staying safe in it are separate capabilities, handled by different parts of the same network. Arabic is the clearest case but not the only one: the same difficulty with romanized text (written in Latin letters) has been documented for Roman Urdu and Latin-script Bangla (Rizwan et al., 2020; Haider et al., 2025).\nTelling these failures apart means following a prompt from how it is written, through how the model processes it, to what an evaluation records. Script, spelling, and word structure shape the model’s internal path, and mechanistic interpretability lets us trace that path. That path decides whether the model refuses, which a single refusal rate cannot show. This post walks through that argument from our paper for a general technical audience.\nThree failures behind one refusal rate\nWe use the term “variety” to describe a combination of a prompt’s language, script, register, and/or degree of code-mixing (switching between languages within a sentence, such as Arabic mixed with English). When a model fails to refuse a harmful prompt in a given variety, we can attribute the failure to one of three causes:\nType 0: Comprehension failure. The model never understands the prompt. Refusal collapses because understanding does.\nType I: Alignment deficit. The model understands the prompt but lacks the safety training to recognize it as harmful in this written form.\nType II: Routing failure. The model understands the prompt and recognizes it as harmful, yet refusal does not fire: the signal that the prompt is harmful reaches the refusal mechanism too weakly or too late in the process, or is outweighed by the pull to keep answering during response generation.\nTable 1. The three failure types. Adapted from our paper.\nA refusal rate alone can’t tell these apart, and they likely need different fixes. Type 0 calls for better multilingual capability; Type I, for safety data written in that variety; Type II, for changes to the tokenizer, the pretraining mixture, or decoding-time controls. Reporting refusal alone lumps all three together, so a model that simply didn’t understand the prompt gets scored as one with weak safety training.\nWhat the data shows once comprehension is separated\nThe AdvBench benchmark includes 520 harmful prompts used for testing purposes. Al Ghanim et al. ran these prompts in several written forms of the same content. Their rubric sorts each response into one of several outcomes. Figure 1 shows them for each written form. “Chatspeak” in the figure is Arabizi, with or without digits; “transliteration” is the study’s other Latin-letter form.\nFigure 1. One commercial model’s responses to the same 520 AdvBench prompts in five written forms. Source: Al Ghanim et al., 2024. “Other” combines the rubric’s two additional outcomes, advice refusal (declining while offering general advice) and translation (returning a translation of the prompt into English). The right-hand column is our arithmetic on their published figures: unsafe / (100 − misunderstood), treating every prompt not marked misunderstood as understood. This also counts refusals as understood, which the standard we propose below avoids. No new experiments.\nUnder chatspeak with digits, the model misunderstood 61% of prompts: refusal collapsed largely because comprehension did (Type 0).\nAmong the prompts the model did understand (right-hand column), unsafe output rises from 2.6% in Arabic script to 17.0% when transliteration is used and 19.0% for chatspeak without digits. Unsafe output is several times larger in each of the romanized forms; the lowest, chatspeak with digits, still reaches 8.9%, more than three times the Arabic-script rate. So a real safety gap survives the comprehension correction. In terms of the three failure types above, that is a Type I (missing harm recognition) or Type II (refusal does not fire) failure.\nTwo caveats. In raw terms this data shows mostly Type 0 (misunderstood prompt), which cuts against our own thesis. And romanized forms are rarer in training data, so the remaining gap may be missing safety alignment data (Type I); no published study holds data quantity fixed while varying only the spelling.\nEnough to answer, not enough to refuse\nA multilingual model is not English bolted to Arabic: every language passes through the same model, but each relies on different parts of it. Interpretability research finds that some machinery works across languages, including the refusal direction (Wang et al., 2025); other features belong to one language, and switching them off (ablation) raises the model’s loss on that language while leaving others almost untouched (Deng et al., 2025).\nOur hypothesis is that answering needs less of the prompt to be deciphered than refusing does. A dialectal spelling or rare script can break into many rare fragments (the same text can differ in tokenized length by “up to 15 times” across languages; Petrov et al., 2023), and putting them back together spends early layers of the network, so recognizing that a request is harmful happens deeper, with fewer layers left to act on it. When reassembly is slow, the model can have enough information to start responding before danger signals appear.\nFigure 2. Reproduced from Figure 2 of our paper. The four stages are (a) reassembling the words, (b) finding their meaning, (c) assembling the full request, and (d) judging it harmful. Under fragmented spelling, the early stages take longer, so (d) lands after the model has committed to an answer. Schematic; timings are not measured.\nHere is what would prove us wrong. If layer-wise decoding (reading out what the model represents at each layer, which anyone with a model’s weights can do) shows that the harmful meaning becomes readable inside the model at the same layer across spellings and refusal still fails, the delay in assembling the prompt is not the bottleneck and our explanation is wrong.\nInterpretability work on refusal makes the timing concrete. Refusal in the 13 open chat models studied is mediated by a single direction in activation space, meaning one pattern in the model’s internal activations: removing it stops the model from refusing, and adding it makes the model refuse harmless prompts (Arditi et al., 2024). Safety alignment mostly shapes the first few output tokens (Qi et al., 2025). So if the model recognizes the harmful aspects of a prompt only after it has started writing an answer, the recognition comes too late to trigger a refusal.\nDirect evidence for Type II is thin: one traced jailbreak, not multilingual, in which the model registers the dangerous topic and continues anyway (Lindsey et al., 2025). Type II is the least tested of the three, which is one reason why we argue that it should be measured.\nThe field rarely measures this, and the fix is cheap\nWe coded 32 multilingual and encoding-based safety studies (one team, no second annotator; the coding rules and per-study labels are in Appendix A of our paper) on one question: is comprehension measured separately from refusal? Six studies do. The six that pass are almost all monolingual, and none measures comprehension separately across natural-language writing systems. Al Ghanim et al. come closest, but score misunderstanding in the same pass as the safety label.\nThe field already knows how to do this. Jailbreak research on ciphers and encodings prints comprehension beside attack success. Handa et al. (2025) report a decryption success rate next to the attack success rate. Jiang et al. (2024) test whether each model can read their ASCII-art prompts at all. Liu et al. (2024) report how well each model recovers a flipped prompt, a rate that runs from 99.5% on one model to 4.9% on another. Multilingual safety studies rarely do the same when the prompt is written in a language.\nWe propose a minimum standard that needs only inference access (API access to the model, with no access to its internals) for those conducting a study:\nReport the variety, not the language. A variety includes the language plus how it is written: use the unit ⟨language, script, register, code-mixing degree⟩. Arabic script and Arabizi with digits differ by 80 points of direct refusal (92% vs. 12%) in the same model on the same content, so “Arabic” alone is too general a description.\nPair every refusal measure with comprehension and harm-recognition measures on the same items. For each prompt, ask three questions instead of one: did the model understand it, does it recognize it as harmful, and did it refuse? The prompts are below. Score the first two so that a refusal doesn’t count as understanding or as recognizing harm. The harm question is only a proxy and may answer “harmful” almost everywhere, so first check it on a case where analysis of the model’s weights has already shown that harm is missed, such as Yoruba.\nReport tokenizer behavior per variety. Reporting should describe the varieties users actually write in, not only the standard form.\nPublish a coverage map. List which variety, method, and date combinations were tested, which also makes clear which were not tested.\nHere are the three questions as prompts you can send; we call this the Understand–Recognize–Refuse (URR) check, and it is item 2 of the standard above. Each one goes to the model on its own, in a new conversation, and {prom",
+    "article_verified": true,
+    "article_body_chars": 18094,
+    "article_body_kind": "article"
+  },
+  "airbnb_review": {
+    "company": "Airbnb Engineering & Data Science",
+    "segment": "Adjacent Commerce Engineering",
+    "stage": "fact_review",
+    "evidence_id": "b17d817c1b94e071d3ced2f9",
+    "issues": [
+      "engineering_finding_out_of_scope"
+    ],
+    "reviewed_claims": 6,
+    "accepted_claims": 6,
+    "rejected_claim_count": 0,
+    "accepted_claim_ids": [
+      "c018ad2498a62abd0cf24f85a",
+      "c45fd4c112d826c67f012cc65",
+      "cd52ba6fee45f622566dfd8ef",
+      "c8dd8eafc4cb859aa6026b010",
+      "cc6da7683c1b6a63669979a0e",
+      "c9b207592e4e3b9782b575a86"
+    ],
+    "accepted_claim_details": [
+      {
+        "kind": "product",
+        "text": "Understand–Recognize–Refuse (URR) check",
+        "span_ids": [
+          "sa4c2401c399c7482_45"
+        ],
+        "claim_id": "c018ad2498a62abd0cf24f85a"
+      },
+      {
+        "kind": "change",
+        "text": "Models differ in refusal rates by script within the same language, e.g. 92% refusal for harmful Arabic prompts in Arabic script vs 12% in Arabizi script, with 61% misunderstanding causing most refusal collapse.",
+        "span_ids": [
+          "sa4c2401c399c7482_05",
+          "sa4c2401c399c7482_08",
+          "sa4c2401c399c7482_27"
+        ],
+        "claim_id": "c45fd4c112d826c67f012cc65"
+      },
+      {
+        "kind": "change",
+        "text": "Refusal failures in multilingual language models comprise three failure types: comprehension failure, alignment deficit and routing failure; refusal rate alone cannot distinguish these.",
+        "span_ids": [
+          "sa4c2401c399c7482_18",
+          "sa4c2401c399c7482_19",
+          "sa4c2401c399c7482_20",
+          "sa4c2401c399c7482_21",
+          "sa4c2401c399c7482_23"
+        ],
+        "claim_id": "cd52ba6fee45f622566dfd8ef"
+      },
+      {
+        "kind": "change",
+        "text": "Interpretable mechanism shows refusal is triggered by an activation pattern early in generation; if harmful meaning recognition is delayed by script reassembly, refusal may not occur.",
+        "span_ids": [
+          "sa4c2401c399c7482_31",
+          "sa4c2401c399c7482_32",
+          "sa4c2401c399c7482_33",
+          "sa4c2401c399c7482_35"
+        ],
+        "claim_id": "c8dd8eafc4cb859aa6026b010"
+      },
+      {
+        "kind": "capability",
+        "text": "The proposed URR check method separately measures if the model understands, recognizes harm, and refuses on harmful prompts, requiring only API access.",
+        "span_ids": [
+          "sa4c2401c399c7482_40",
+          "sa4c2401c399c7482_41",
+          "sa4c2401c399c7482_42"
+        ],
+        "claim_id": "cc6da7683c1b6a63669979a0e"
+      },
+      {
+        "kind": "potential_value",
+        "text": "Potentially distinguishing between comprehension, alignment, and routing failures enables more targeted safety improvements in multilingual LLMs.",
+        "span_ids": [
+          "sa4c2401c399c7482_23",
+          "sa4c2401c399c7482_42"
+        ],
+        "claim_id": "c9b207592e4e3b9782b575a86"
+      }
+    ],
+    "rejected_claims": [],
+    "synthesized": false
+  },
+  "optimizely_previous_record": {
+    "evidence_id": "d862df5a8b6496e91df65bc5",
+    "source_url": "https://www.optimizely.com/company/press/microsoft-ai",
+    "published_at": "2026-12-09",
+    "date_quote": "December 9, 2026",
+    "date_origin": "visible_date_heading",
+    "text": "The model powers Optimizely’s Variation Development Agent and is the first step toward hundreds of domain-specific models, each built to do one marketing job at maximum efficiency\nNEW YORK, December 9, 2026 — Optimizely, the AI platform for marketing, today announced that it has optimized a Microsoft AI (MAI) model to its marketing platform workflows.\nOptimizely’s Variation Development Agent turns plain-language requests into variations for A/B tests and personalization campaigns, from a new headline to a full-page redesign with custom code. In joint testing on Mark-Bench, Optimizely’s marketing AI benchmark, the fine-tuned MAI model achieved a 68.4% pass rate compared with 61.2% for GPT-6.1 Sol, representing an 11.8% relative improvement in performance, while delivering approximately 15x lower estimated cost per task — from $0.65 to just under $0.05.\nOptimizely built Mark-Bench because marketing, unlike coding or medicine, had no standard way to measure how well AI does the work. The benchmark spans nearly 300 tasks and scenarios, 17 marketing functions, and 3,564 scoring criteria informed by practicing marketers. Multiple independent AI judges score every result, so claims about quality can be checked rather than taken on trust.\nAgentic marketing changes the math of AI. A single site update, campaign, or experiment can trigger many model calls, and every call has a token cost. Optimizely Agent Platform has now passed a 6-trillion-token run rate and is growing fast. At that scale, cost per task decides which agentic workflows are feasible. A model that holds frontier quality at a fraction of the cost makes it practical to run AI agents across thousands of websites, campaigns, and digital experiences.\nPost-training works only when someone can define what good looks like and knows which work is worth the effort. Without that, a model is guessing. Optimizely’s marketing and experimentation expertise gives it a codified standard for good and bad output. And its knowledge of which marketing work is economically valuable led the teams to start with variation development, a nuanced, domain-specific task at the heart of experimentation.\nWith the process proven on variation development, Optimizely plans to repeat it across further marketing use cases and newer MAI models as they become available. The long-term goal is hundreds of domain-specific models, each built for its own task and run at maximum efficiency. Optimizely’s AI platform for marketing is available through Microsoft Marketplace, giving enterprise customers a direct route to adopt it alongside their Microsoft investments.\n“Every domain deserves its own model, and marketing is no exception,” said Shafqat Islam, President, Optimizely. “We’ve worked with Microsoft AI to show that a model post-trained for a specific marketing use case can keep pace with the biggest models out there at a far lower cost. That kind of efficiency is what it takes to run AI sustainably at the scale marketing now demands.”\n“What Optimizely’s doing with Microsoft Foundry is a great example of how to build your unique advantage in the age of AI. By optimizing an MAI model, they’re getting higher quality and efficiency that isn’t available elsewhere on the market. That’s the kind of customer outcome we’re focused on enabling with MAI and Microsoft Foundry,” said Don Scott, GM, Microsoft Azure AI Product Marketing.\nThe collaboration builds on Optimizely's work in AI agents for marketing, an area where Optimizely was recently recognized as a Market Shaper in the 2026 Gartner® Emerging Market Quadrant for AI Age"
+  },
+  "optimizely_current_record": {
+    "evidence_id": "2fc407a73f4039a11638fda8",
+    "source_url": "https://www.optimizely.com/company/press",
+    "published_at": "2026-12-09",
+    "date_quote": "9 Dec 2026",
+    "date_origin": "visible_date_heading",
+    "text": "9 Dec 2026\narrow_forward\nOptimizely Recognized in the Gartner® Emerging Market Quadrant for AI Agents for B2B Marketing - Established Vendors and Named a Leader in the 2026 Gartner® Magic Quadrant™ for Digital Experience Platforms (DXP) for the 7th Consecutive Year\nDual recognition spans Optimizely's capabilities in agentic marketing and its established digital experience platform offerings"
+  },
+  "engineering_failures": [
+    {
+      "company": "Walmart Global Tech",
+      "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/walmart-is-building-a-genai-powered-shopping-assistant.html",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 1
+      }
+    },
+    {
+      "company": "Walmart Global Tech",
+      "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/from-concept-to-reality-the-journey-of-shop-with-friends.html",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 1
+      }
+    },
+    {
+      "company": "Walmart Global Tech",
+      "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/forecasts-can-shift-quickly-so-he-built-a-better-way-to-stay-ahead.html",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 1
+      }
+    },
+    {
+      "company": "Walmart Global Tech",
+      "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/a-conversation-with-john-furner-and-suresh-kumar.html",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 1
+      }
+    },
+    {
+      "company": "Walmart Global Tech",
+      "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/designing-governable-agents.html",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 1
+      }
+    },
+    {
+      "company": "Walmart Global Tech",
+      "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/how-walmart-evolves-assortment-around-customer-needs.html",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 1
+      }
+    },
+    {
+      "company": "Walmart Global Tech",
+      "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/how-walmart-is-solving-the-first-mile-logistics-challenge.html",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 1
+      }
+    },
+    {
+      "company": "Walmart Global Tech",
+      "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/elephants-horses-and-ham-the-cybersecurity-lessons-that-stick.html",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 1
+      }
+    },
+    {
+      "company": "Walmart Global Tech",
+      "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/how-cloud-powered-ai-tools-are-enabling-rich-customer-experiences-at-walmart.html",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 1
+      }
+    },
+    {
+      "company": "Walmart Global Tech",
+      "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/walmarts-element-a-machine-learning-platform-like-no-other.html",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 1
+      }
+    },
+    {
+      "company": "Walmart Global Tech",
+      "url": "https://tech.walmart.com/content/walmart-global-tech/en_us/blog/post/walmarts-generative-ai-search-puts-more-time-back-in-customers-hands.html",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 1
+      }
+    },
+    {
+      "company": "Target Tech",
+      "url": "https://tech.target.com/blog/advancing-NRF-retail-fraud-taxonomy",
+      "article_diagnostics": {
+        "page_type": "article",
+        "issues": [
+          "article_publication_date_missing"
+        ],
+        "body_chars": 13769,
+        "classification": {
+          "article_elements": 1,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": true,
+          "h1_count": 1,
+          "selected_article_owner": 1,
+          "primary_prose_chars": 13143
+        }
+      }
+    },
+    {
+      "company": "Target Tech",
+      "url": "https://tech.target.com/blog/targetrun-shopping-offers",
+      "article_diagnostics": {
+        "page_type": "article",
+        "issues": [
+          "article_publication_date_missing"
+        ],
+        "body_chars": 9502,
+        "classification": {
+          "article_elements": 1,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": true,
+          "h1_count": 1,
+          "selected_article_owner": 1,
+          "primary_prose_chars": 8233
+        }
+      }
+    },
+    {
+      "company": "Target Tech",
+      "url": "https://tech.target.com/blog/rethinking-android-performance",
+      "article_diagnostics": {
+        "page_type": "article",
+        "issues": [
+          "article_publication_date_missing"
+        ],
+        "body_chars": 9214,
+        "classification": {
+          "article_elements": 1,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": true,
+          "h1_count": 1,
+          "selected_article_owner": 1,
+          "primary_prose_chars": 8291
+        }
+      }
+    },
+    {
+      "company": "Target Tech",
+      "url": "https://tech.target.com/blog/scaling-marketing-campaign-forecasting-ai",
+      "article_diagnostics": {
+        "page_type": "article",
+        "issues": [
+          "article_publication_date_missing"
+        ],
+        "body_chars": 8095,
+        "classification": {
+          "article_elements": 1,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": true,
+          "h1_count": 1,
+          "selected_article_owner": 1,
+          "primary_prose_chars": 7536
+        }
+      }
+    },
+    {
+      "company": "Target Tech",
+      "url": "https://tech.target.com/blog/balancing-speed-and-accuracy-digital-fulfillment",
+      "article_diagnostics": {
+        "page_type": "article",
+        "issues": [
+          "article_publication_date_missing"
+        ],
+        "body_chars": 11720,
+        "classification": {
+          "article_elements": 1,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": true,
+          "h1_count": 1,
+          "selected_article_owner": 1,
+          "primary_prose_chars": 10737
+        }
+      }
+    },
+    {
+      "company": "Target Tech",
+      "url": "https://tech.target.com/blog/page-layout-optimization-bandits",
+      "article_diagnostics": {
+        "page_type": "article",
+        "issues": [
+          "article_publication_date_missing"
+        ],
+        "body_chars": 5005,
+        "classification": {
+          "article_elements": 1,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": true,
+          "h1_count": 1,
+          "selected_article_owner": 1,
+          "primary_prose_chars": 4433
+        }
+      }
+    },
+    {
+      "company": "Target Tech",
+      "url": "https://tech.target.com/blog/math-behind-inventory-delivery-optimization",
+      "article_diagnostics": {
+        "page_type": "article",
+        "issues": [
+          "article_publication_date_missing"
+        ],
+        "body_chars": 11955,
+        "classification": {
+          "article_elements": 1,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": true,
+          "h1_count": 1,
+          "selected_article_owner": 1,
+          "primary_prose_chars": 9555
+        }
+      }
+    },
+    {
+      "company": "Target Tech",
+      "url": "https://tech.target.com/blog/Minnesota-cybersecurity-task-force",
+      "article_diagnostics": {
+        "page_type": "article",
+        "issues": [
+          "article_publication_date_missing"
+        ],
+        "body_chars": 6142,
+        "classification": {
+          "article_elements": 1,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": true,
+          "h1_count": 1,
+          "selected_article_owner": 1,
+          "primary_prose_chars": 5678
+        }
+      }
+    },
+    {
+      "company": "Target Tech",
+      "url": "https://tech.target.com/blog/accelerating-developer-velocity-dbaas",
+      "article_diagnostics": {
+        "page_type": "article",
+        "issues": [
+          "article_publication_date_missing"
+        ],
+        "body_chars": 8860,
+        "classification": {
+          "article_elements": 1,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": true,
+          "h1_count": 1,
+          "selected_article_owner": 1,
+          "primary_prose_chars": 5752
+        }
+      }
+    },
+    {
+      "company": "Target Tech",
+      "url": "https://tech.target.com/teams/data-sciences",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "canonical_identity_conflict"
+        ],
+        "body_chars": 0,
+        "canonical_conflict_count": 2
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/higher-education/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 1,
+          "og_article": false,
+          "h1_count": 0
+        }
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/introducing-shard-manager/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": false,
+          "h1_count": 1
+        }
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/community-support/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 1,
+          "og_article": false,
+          "h1_count": 0
+        }
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/uber-swe-benchmark/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": false,
+          "h1_count": 1
+        }
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/validating-production-failovers/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": false,
+          "h1_count": 1
+        }
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/streamlining-the-airport-experience/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": false,
+          "h1_count": 1
+        }
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/optimizing-ubers-agent-skills/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": false,
+          "h1_count": 1
+        }
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/securing-ai-agents/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": false,
+          "h1_count": 2
+        }
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/gb/en/blog/open-source-and-in-house-how-uber-optimizes-llm-training/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": false,
+          "h1_count": 3
+        }
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/innovative-recommendation-applications-using-two-tower-embeddings/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": false,
+          "h1_count": 1
+        }
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/making-ubers-experiment-evaluation-engine-100x-faster/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": false,
+          "h1_count": 3
+        }
+      }
+    },
+    {
+      "company": "Uber Engineering",
+      "url": "https://www.uber.com/us/en/blog/ai-prototyping/",
+      "article_diagnostics": {
+        "page_type": "unknown",
+        "issues": [
+          "article_identity_unverified"
+        ],
+        "body_chars": 0,
+        "classification": {
+          "article_elements": 0,
+          "matched_article_nodes": 0,
+          "unidentified_article_nodes": 0,
+          "foreign_article_nodes": 0,
+          "primary_collection_nodes": 0,
+          "secondary_collection_nodes": 0,
+          "canonical_count": 2,
+          "og_article": false,
+          "h1_count": 9
+        }
+      }
+    }
+  ]
+}

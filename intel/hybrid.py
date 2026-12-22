@@ -21,7 +21,7 @@ from .structured import analyze_structured
 from .reviewer import review_finding
 from .facts import research_facts,claim_metrics
 from .engineering import ENGINEERING_SEGMENTS, source_policy, medium_scope, engineering_relevant
-from .discovery import clean_url, rank_links, article_links, article_score, search_prompt, article_key, irrelevant, window_rank, discovery_prompt, candidate_skip_reason, release_index_evidence
+from .discovery import clean_url, rank_links, article_links, article_score, search_prompt, article_key, irrelevant, window_rank, discovery_prompt, candidate_skip_reason, release_index_evidence, index_children
 from .evidence import extract_records, validate_reference, ANALYZE_IDS
 from .articles import article_records, feed_date, prioritize_feed, engineering_record_valid, listing_url
 
@@ -162,9 +162,9 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         if url in cache:
             cache_hits+=1
             return cache[url]
-        if kind in ("followup","article_fallback") and irrelevant(url): return None
+        if kind in ("followup","article_fallback","index_followup") and irrelevant(url): return None
         key=article_key(url)
-        if kind in ("followup","article_fallback") and key in article_cache:
+        if kind in ("followup","article_fallback","index_followup") and key in article_cache:
             cache_hits+=1
             return article_cache[key]
         try:
@@ -172,7 +172,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             if not trusted(page["url"],hosts) or not medium_scope(page["url"],publications): raise PermissionError("Unapproved final source")
             if kind=="explicit_feed" and page.get("ingestion")!="xml_feed": raise ValueError("Configured feed did not return XML")
             cache[url]=page
-            if kind in ("followup","article_fallback"): article_cache[key]=page
+            if kind in ("followup","article_fallback","index_followup"): article_cache[key]=page
             health.append({"company":vendor["name"],"url":url,"kind":kind,"status":"accessible","ingestion":page.get("ingestion","unknown"),"text_chars":len(page["text"]),"extracted_dates":sorted({r["published_at"] for r in page.get("evidence",[])}),"in_window_dates":sorted({r["published_at"] for r in page.get("evidence",[]) if str(start)<=r["published_at"]<=str(end)}),"date_origins":sorted({r["date_origin"] for r in page.get("evidence",[])}),"article_diagnostics":page.get("article_diagnostics",{}),"feed_entries":len(page.get("links",[])) if page.get("ingestion")=="xml_feed" else None})
             return page
         except Exception as exc:
@@ -189,11 +189,14 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             def allowed_rows(rows):
                 return [x for x in rows if trusted(x.get("url",""),hosts) and medium_scope(x["url"],publications) and candidate_allowed(clean_url(x["url"]) or "", "discovered")]
             def candidates(rows,kind,limit):
-                for entry in rows[:limit]:
+                added=0
+                for entry in rows:
+                    if added>=limit or len(attempted)>=24: break
                     if listing_url(entry["url"]): continue
                     key=article_key(entry["url"])
                     if entry.get("published_at") and str(start)<=entry["published_at"]<=str(end): known_dated.add(key)
                     if key in attempted: continue
+                    added+=1
                     attempted[key]="retrieval_failed"
                     page=get(entry["url"],kind)
                     if not page or not page.get("text"): continue
@@ -229,7 +232,10 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                             fp=get(feed,"rss")
                             if fp: feed_rows.extend(allowed_rows(fp["links"]))
                     candidates(prioritize_feed(feed_rows,start,end),"followup",8)
-                    if not usable(): candidates(rank_links(html_links,hosts),"followup",8)
+                    if not usable():
+                        local=rank_links(html_links,hosts)
+                        local.sort(key=lambda r: engineering_relevant(r["label"]+" "+urlsplit(r["url"]).path.replace("-"," ").replace("_"," ")),reverse=True)
+                        candidates(local,"followup",8)
                 # Searching for the same known URLs cannot repair parsing.
                 known_parse_failure=bool(known_dated) and all(attempted.get(k) in ("parse_failed","date_conflict") for k in known_dated)
                 if not usable() and not known_parse_failure:
@@ -322,6 +328,22 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                     page=get(entry["url"],"followup")
                     if page and page["text"]: pages.append(page)
                 trace.append({"company":vendor["name"],"segment":seg,"stage":"planning","selected":[links[i]["url"] for i in selected]})
+            # A dated listing is not proof all dated announcements were seen.
+            # Reserve a bounded direct-child pass for configured official news
+            # indexes without displacing independent search results.
+            index_urls=cfg.get("news_index_sources",{}).get(vendor["name"],[])
+            index_candidates=[]
+            for page in official[seg][0]:
+                if page["url"] in index_urls:
+                    index_candidates.extend(index_children(page["url"],page["links"],hosts,start,end))
+            index_selected=[]
+            for entry in list({x["url"]:x for x in index_candidates}.values())[:4]:
+                if entry["url"] in cache and cache[entry["url"]] is None: continue
+                page=get(entry["url"],"index_followup")
+                index_selected.append(entry["url"])
+                if page and page["text"]: pages.append(page)
+            if index_selected:
+                trace.append({"company":vendor["name"],"segment":seg,"stage":"news_index_followup","urls":index_selected})
             pages=list({x["url"]:x for x in pages}.values())
             def has_dated(p):
                 return any(str(start)<=r["published_at"]<=str(end) for r in p.get("evidence",[]))

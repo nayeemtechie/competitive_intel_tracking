@@ -41,10 +41,40 @@ def release_index_evidence(pages, rules, start, end):
                 if record.get("evidence_id"): result.append(record["evidence_id"])
     return sorted(set(result))
 
+def index_children(index, rows, hosts, start, end, limit=4):
+    """Bounded immediate child links of an explicitly registered news index.
+    Link dates and labels rank candidates only; retrieval must verify evidence.
+    """
+    from .evidence import DATE_RE, parse_date
+    base=urlsplit(index); prefix=base.path.rstrip("/")+"/"
+    candidates=[]
+    for row in rows:
+        url=clean_url(row.get("url",""))
+        if not url: continue
+        p=urlsplit(url)
+        if p.hostname!=base.hostname or p.hostname not in hosts or p.query or not p.path.startswith(prefix): continue
+        slug=p.path[len(prefix):].strip("/")
+        if not slug or "/" in slug or candidate_skip_reason(url) or irrelevant(url): continue
+        label=row.get("label","")
+        d=parse_date(label) if DATE_RE.search(label) else None
+        candidate={**row,"url":url,"label":label}
+        if d: candidate["published_at"]=d.isoformat()
+        candidates.append(candidate)
+    ranked=window_rank(candidates,hosts,start,end)
+    # Prefer dates in the reporting window, then technical announcement
+    # intent over generic corporate awards; do not exclude unknown dates.
+    def priority(row):
+        d=row.get("published_at")
+        text=row["label"]+" "+urlsplit(row["url"]).path
+        technical=bool(re.search(r"\b(?:launch|introduc\w*|announc\w*|model|agent|integration|enhanc\w*|sdk|api|optimizes?|ai)\b",text,re.I))
+        corporate=bool(re.search(r"\b(?:award|recognized|recognition|gartner|financial|appoint\w*)\b",text,re.I))
+        return (2 if d and str(start)<=d<=str(end) else -1 if d else 0,technical and not corporate)
+    return sorted(ranked,key=priority,reverse=True)[:limit]
+
 def article_score(url,label=""):
     path=urlsplit(url).path.strip("/").lower()
     parts=path.split("/")
-    if not path or parts[-1] in {"blog","news","changelog","release-notes","docs","resources","updates","product","press-releases","whats-new"}: return 0
+    if not path or parts[-1] in {"blog","news","changelog","release-notes","docs","resources","updates","product","press-releases","press","whats-new"}: return 0
     if re.search(r"/(?:tag|category|author|page|label)/", "/"+path+"/"): return -1
     score=0
     if re.search(r"(?:blog|news|release|changelog|announcement|press|product-update|whats-new)",path): score+=4
