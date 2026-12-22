@@ -5,7 +5,7 @@ import re
 from datetime import date
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
-from urllib.parse import urljoin,urlsplit
+from urllib.parse import urljoin,urlsplit,parse_qsl
 from .evidence import norm,parse_date,DATE_RE
 from .discovery import article_key,clean_url
 
@@ -23,7 +23,14 @@ def listing_url(url):
 
 def same_article(url,other):
     u=clean_url(other)
-    return bool(u and article_key(url)==article_key(u))
+    if not u: return False
+    left,right=article_key(url),article_key(u)
+    if left==right: return True
+    # Only order-insensitive unique query keys may be equivalent. Repeated
+    # parameters, differing values or added keys are not identity aliases.
+    if left[:2]!=right[:2]: return False
+    a,b=parse_qsl(left[2],keep_blank_values=True),parse_qsl(right[2],keep_blank_values=True)
+    return len({k for k,v in a})==len(a) and len({k for k,v in b})==len(b) and sorted(a)==sorted(b)
 
 ARTICLE_TYPES={"Article","BlogPosting","NewsArticle","TechArticle","ScholarlyArticle"}
 VOID={"area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"}
@@ -155,7 +162,12 @@ def article_records(url,html):
                 if same_article(url,target.geturl()): continue
                 diag["canonical_conflicts"].append({"origin":origin,"same_host":target.hostname==base.hostname,
                     "same_path":target.path==base.path,"same_leaf":target.path.rstrip("/").split("/")[-1]==base.path.rstrip("/").split("/")[-1],
-                    "query_differs":target.query!=base.query,"target_path_fingerprint":hashlib.sha256(target.path.encode()).hexdigest()[:16]})
+                    "query_differs":target.query!=base.query,
+                    "target_host":target.hostname if target.hostname and re.fullmatch(r"[a-z0-9.-]{1,253}",target.hostname) else None,
+                    "target_scheme":target.scheme if target.scheme in ("https","http") else "other",
+                    "query_key_count":len(parse_qsl(target.query,keep_blank_values=True)),
+                    "query_keys_fingerprint":hashlib.sha256(json.dumps(sorted(k for k,v in parse_qsl(target.query,keep_blank_values=True))).encode()).hexdigest()[:16],
+                    "target_path_fingerprint":hashlib.sha256(target.path.encode()).hexdigest()[:16]})
             except ValueError:
                 diag["canonical_conflicts"].append({"origin":origin,"invalid_target":True})
         diag["issues"].append("canonical_identity_conflict");return [],diag

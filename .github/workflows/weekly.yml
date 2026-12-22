@@ -14,6 +14,7 @@ on:
         type: string
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: weekly-intelligence
   cancel-in-progress: false
@@ -40,12 +41,36 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -v
+      - name: Restore private discovery state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p private_state
+          # Only successful runs of this workflow on main can provide cache state.
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/weekly.yml/runs?branch=main&status=success&per_page=10" --jq '.workflow_runs[].id' || true); do
+              id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=discovery-state" --jq '.artifacts[] | select(.expired == false) | .id' | head -1 || true)
+              if [ -n "$id" ] && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/state.zip && unzip -p /tmp/state.zip history.json > private_state/history.json; then
+                break
+              fi
+              rm -f private_state/history.json
+            done
+          fi
+          if [ ! -s private_state/history.json ]; then
+            seeds=()
+            for id in 17039376484 17103610993 17514942720; do
+              if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "/tmp/seed-$id.zip"; then
+                seeds+=(--seed "$id:/tmp/seed-$id.zip")
+              fi
+            done
+            python -m intel.history --state private_state/history.json "${seeds[@]}"
+          fi
       - name: Research dated product developments
         run: |
           args=()
           if [ -n "$COMPANY" ]; then args+=(--company "$COMPANY"); fi
           if [ -n "$END_DATE" ]; then args+=(--end "$END_DATE"); fi
-          python -m intel.hybrid "${args[@]}"
+          python -m intel.hybrid --history-state private_state/history.json "${args[@]}"
       - name: Upload private digest
         if: always()
         uses: actions/upload-artifact@v6
@@ -54,3 +79,11 @@ jobs:
           path: private_data/
           retention-days: 30
           if-no-files-found: warn
+      - name: Persist private discovery state
+        if: success() && github.ref == 'refs/heads/main' && !inputs.company && !inputs.end_date
+        uses: actions/upload-artifact@v6
+        with:
+          name: discovery-state
+          path: private_state/history.json
+          retention-days: 30
+          if-no-files-found: error

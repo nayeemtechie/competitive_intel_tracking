@@ -5,6 +5,7 @@ import os
 import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from pathlib import Path
 from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit, urljoin
 from urllib.error import HTTPError
@@ -57,31 +58,47 @@ def parse_feed(xml,base,hosts):
         rows.append(row)
     return rows[:100]
 
-def retrieve(collector,url,hosts,publications=None,engineering=False):
+def retrieve(collector,url,hosts,publications=None,engineering=False,history=None):
     policy=lambda u: trusted(u,hosts) and medium_scope(u,publications)
     if not policy(url): raise PermissionError("Unapproved source publication")
     if not trusted(url,hosts): raise PermissionError("Unapproved source host")
     collector._allowed(url)
-    with collector._open(url,{"Accept":"text/html, application/rss+xml, application/atom+xml, application/xml, text/xml"},url_policy=policy) as response:
-        final=response.geturl()
-        if not policy(final): raise PermissionError("Unapproved final source")
-        typ=response.headers.get_content_type()
-        if typ not in ("text/html","application/xhtml+xml","application/rss+xml","application/atom+xml","application/xml","text/xml"):
-            raise ValueError("Unsupported content type")
-        # Bounded larger limit for documentation pages; never truncate into evidence silently.
-        raw=response.read(8_000_001)
-        if len(raw)>8_000_000: raise ValueError("Response exceeds collection limit")
-        body=raw.decode(response.headers.get_content_charset() or "utf-8",errors="replace")
+    headers={"Accept":"text/html, application/rss+xml, application/atom+xml, application/xml, text/xml"}
+    signature=history.policy(hosts,publications,engineering) if history else None
+    cached=history.lookup(url,signature) if history else None
+    if cached: headers.update(cached[1])
+    try:
+        with collector._open(url,headers,url_policy=policy) as response:
+            final=response.geturl()
+            if not policy(final): raise PermissionError("Unapproved final source")
+            typ=response.headers.get_content_type()
+            if typ not in ("text/html","application/xhtml+xml","application/rss+xml","application/atom+xml","application/xml","text/xml"):
+                raise ValueError("Unsupported content type")
+            raw=response.read(8_000_001)
+            if len(raw)>8_000_000: raise ValueError("Response exceeds collection limit")
+            body=raw.decode(response.headers.get_content_charset() or "utf-8",errors="replace")
+            etag=response.headers.get("ETag");modified=response.headers.get("Last-Modified")
+    except HTTPError as exc:
+        if exc.code==304 and cached and exc.geturl()==url and policy(url):
+            history.metrics["not_modified"]+=1
+            history.store(url,cached[0]["page"],signature,cached[0].get("etag"),cached[0].get("last_modified"))
+            return cached[0]["page"]
+        if history: history.invalidate(url)
+        raise
+    if history: history.metrics["fresh_responses"]+=1
+    def persist(page):
+        if history: history.store(url,page,signature,etag,modified)
+        return page
     if typ in ("application/rss+xml","application/atom+xml","application/xml","text/xml"):
         links=[x for x in parse_feed(body,final,hosts) if policy(x["url"])]
-        return {"url":final,"text":"","links":links,"feeds":[],"ingestion":"xml_feed"}
+        return persist({"url":final,"text":"","links":links,"feeds":[],"ingestion":"xml_feed"})
     if typ not in ("text/html","application/xhtml+xml"): raise ValueError("Unsupported content type")
     text=normalize_html(body)
     if len(text)<80: raise ValueError("Insufficient extracted content")
     parser=FeedLinks(); parser.feed(body)
     feeds=[urljoin(final,x) for x in parser.urls if policy(urljoin(final,x))]
     records,article_diag=article_records(final,body) if engineering else (extract_records(final,body),{})
-    return {"url":final,"text":text[:24000],"links":[x for x in rank_links(article_links(body,final,hosts)+eligible_links(body,final),hosts) if policy(x["url"])][:80],"feeds":feeds[:2],"evidence":records,"ingestion":"html","article_diagnostics":article_diag}
+    return persist({"url":final,"text":text[:24000],"links":[x for x in rank_links(article_links(body,final,hosts)+eligible_links(body,final),hosts) if policy(x["url"])][:80],"feeds":feeds[:2],"evidence":records,"ingestion":"html","article_diagnostics":article_diag})
 
 def search_payload(model,prompt,context_size=None):
     # Minimal documented Responses request. Exact host validation is enforced locally.
@@ -127,7 +144,7 @@ def discover(vendor,start,end,hosts,cfg,usage):
                 if a.get("type")=="url_citation": urls.append(a.get("url",""))
     return window_rank([{"url":u,"label":"Search result"} for u in urls],hosts,start,end,cfg.get("benchmark_feature"))[:12]
 
-def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=complete,fetch=retrieve,search=discover):
+def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=complete,fetch=retrieve,search=discover,history=None):
     sources=[(s["segment"],s["url"],"explicit_feed" if s.get("kind") in ("rss","atom") else "registry") for s in vendor["sources"]]
     publications=source_policy(vendor)
     engineering=vendor.get("source_type")=="engineering"
@@ -168,7 +185,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             cache_hits+=1
             return article_cache[key]
         try:
-            page=fetch(collector,url,hosts,publications=publications,engineering=engineering) if fetch is retrieve else fetch(collector,url,hosts)
+            page=fetch(collector,url,hosts,publications=publications,engineering=engineering,history=history) if fetch is retrieve else fetch(collector,url,hosts)
             if not trusted(page["url"],hosts) or not medium_scope(page["url"],publications): raise PermissionError("Unapproved final source")
             if kind=="explicit_feed" and page.get("ingestion")!="xml_feed": raise ValueError("Configured feed did not return XML")
             cache[url]=page
@@ -177,6 +194,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             return page
         except Exception as exc:
             detail={"company":vendor["name"],"url":url,"kind":kind,"status":"error",**diagnostic(exc,"source_fetch")}
+            if history: history.invalidate(url)
             health.append(detail); errors.append(detail); cache[url]=None
             return None
     def call(system,prompt):
@@ -222,6 +240,10 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                 prioritized=prioritize_feed(feed_rows,start,end)
                 trace.append({"company":vendor["name"],"segment":seg,"stage":"feed_discovery","entries":len(feed_rows),"prioritized":prioritized[:20]})
                 candidates(prioritized,"followup",8)
+                if history:
+                    hints=history.candidates(vendor["name"],seg,start,end,lambda u: trusted(u,hosts) and medium_scope(u,publications))
+                    candidates(hints,"history_followup",6)
+                    history.metrics["history_revalidated"]+=sum(article_key(x["url"]) in attempted and attempted[article_key(x["url"])]=="parsed" for x in hints)
                 if not usable():
                     for segment,url,kind in sources:
                         if segment!=seg or kind=="explicit_feed": continue
@@ -276,6 +298,14 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             for feed in page["feeds"]:
                 fp=get(feed,"rss")
                 if fp: links.extend(fp["links"])
+        if history:
+            hints=history.candidates(vendor["name"],seg,start,end,lambda u:trusted(u,hosts) and medium_scope(u,publications))
+            for entry in hints:
+                page=get(entry["url"],"history_followup")
+                if page and page["text"]:
+                    pages.append(page)
+                    history.metrics["history_revalidated"]+=int(any(str(start)<=r["published_at"]<=str(end) for r in page.get("evidence",[])))
+            if hints: trace.append({"company":vendor["name"],"segment":seg,"stage":"history_discovery","urls":[x["url"] for x in hints]})
         official[seg]=(pages,links)
     primary_failed=False
     try:
@@ -384,19 +414,22 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--company",action="append")
     p.add_argument("--end",type=date.fromisoformat,default=datetime.now(ZoneInfo("Asia/Kolkata")).date()-timedelta(days=1))
+    p.add_argument("--history-state",type=Path,default=None)
     args=p.parse_args(); start=args.end-timedelta(days=6)
     cfg=json.loads((ROOT/"config/research.json").read_text())
     config=settings(); usage=[]; config["usage_log"]=usage
     vendors=select_vendors(json.loads((ROOT/"site/vendors.json").read_text()),args.company)
     findings=[]; health=[]; errors=[]; trace=[]; rejected=[]
     collector=Collector(timeout=15)
+    from .history import History
+    history=History(args.history_state) if args.history_state else None
     # Engineering-only runs use lazy discovery; no paid preflight before feeds.
     cfg["search_preflight"]={"status":"deferred","reason":"provider_validated_on_first_real_search"}
     print("Search preflight:",json.dumps(cfg["search_preflight"]),flush=True)
     if cfg["search_preflight"]["status"]=="failed":
         errors.append({"stage":"search_preflight",**cfg["search_preflight"]})
     for vendor in vendors:
-        f,h,e=run_vendor(vendor,start,args.end,collector,config,cfg,usage,trace,rejected)
+        f,h,e=run_vendor(vendor,start,args.end,collector,config,cfg,usage,trace,rejected,history=history)
         findings.extend(f); health.extend(h); errors.extend(e)
         print(vendor["name"],len(f),"findings",len(e),"errors",flush=True)
     unique={}
@@ -417,10 +450,33 @@ def main():
             "provider":config["provider"],"model":config["model"],"companies_attempted":[v["name"] for v in vendors],
             "coverage":health,"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"discovery_metrics":[x for x in trace if x.get("stage")=="discovery_metrics"],"commercial_discovery_coverage":[x for x in trace if x.get("stage")=="commercial_discovery_coverage"],"findings":findings,"qualification_metrics":quality,"claim_metrics":claim_metrics(trace),"errors":errors,"search_preflight":cfg["search_preflight"],
             "notice":"Model-reviewed drafts; verify original sources before publishing. No findings does not establish no releases."}
+    # Operational metrics are measurements, not evidence of unseen releases.
+    live={"organizations":len(vendors),"sources_attempted":len(health),
+          "accessible_sources":sum(h["status"]=="accessible" for h in health),
+          "source_errors":sum(h["status"]=="error" for h in health),
+          "search_calls":sum(u.get("web_tool_calls",0) or 0 for u in usage),
+          "tokens":sum((u.get("usage") or {}).get("total_tokens",0) or 0 for u in usage),
+          "search_tokens":sum((u.get("usage") or {}).get("total_tokens",0) or 0 for u in usage if u.get("kind")=="search"),
+          "qualified_findings":len(findings),"precision":"requires independent labels for newly observed findings"}
+    if history:
+        live["cache"]=dict(history.metrics)
+    baseline=json.loads((ROOT/"config/incremental_baseline.json").read_text())
+    if str(start)==baseline["window_start"] and str(args.end)==baseline["window_end"] and not args.company:
+        refs={(x["company"],x["segment"],x["source_url"],x["date"]):x["prior_title"] for x in baseline["reference_sources"]}
+        observed={(e["company"],e["segment"],r["source_url"],r["published_at"]) for e in trace if e.get("stage")=="evidence" for r in e["records"]}
+        qualified={(f["company"],f["segment"],f["source_url"],f["published_at"]) for f in findings}
+        live["historical_reference"]={"sources":len(refs),"observed":len(observed & refs.keys()),"qualified":len(qualified & refs.keys()),"qualified_source_recall":len(qualified & refs.keys())/len(refs)}
+    report["live_metrics"]=live
     out=ROOT/"private_data"; out.mkdir(exist_ok=True)
     for name,obj in {"weekly-digest":report,"qualification-audit":{"metrics":quality,"held":held,"duplicates":duplicates,"raw_findings":raw_findings},"source-health":health,"research-trace":trace,"rejected-findings":rejected,
-                     "llm-usage":usage,"search-preflight":cfg["search_preflight"],"execution-summary":{"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"claim_metrics":claim_metrics(trace)}}.items():
+                     "llm-usage":usage,"search-preflight":cfg["search_preflight"],"execution-summary":{"live_metrics":live,"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"claim_metrics":claim_metrics(trace)}}.items():
         (out/(name+".json")).write_text(json.dumps(obj,indent=2)+"\n")
+    if history:
+        for event in trace:
+            if event.get("stage")=="evidence":
+                history.observe(event["company"],event["segment"],event["records"],findings)
+        history.save()
+        (out/"history-metrics.json").write_text(json.dumps(history.metrics,indent=2)+"\n")
     write_reports(report,out)
     if state=="partial": print("::warning::Partial research coverage; inspect source-health and digest artifacts.")
     return 1 if state=="failed" else 0
