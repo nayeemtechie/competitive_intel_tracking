@@ -5,6 +5,7 @@ import re
 import unicodedata
 from datetime import date, datetime
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 from monitor.collector import normalize_html
 from .research import MATURITY
 
@@ -30,9 +31,10 @@ def parse_date(s):
 
 class Metadata(HTMLParser):
     def __init__(self):
-        super().__init__(convert_charrefs=True); self.dates=[]; self.ld=False; self.buf=[]
+        super().__init__(convert_charrefs=True); self.dates=[]; self.ld=False; self.buf=[]; self.h1=[]; self.heading=None
     def handle_starttag(self,tag,attrs):
         a=dict(attrs)
+        if tag=="h1": self.heading=[]
         if tag=="meta" and (a.get("property") or a.get("name") or a.get("itemprop") or "").lower() in ("article:published_time","datepublished","pubdate","publication_date","publishdate","dc.date.issued","dcterms.issued","og:published_time","date_published"):
             if a.get("content"): self.dates.append((a["content"],"publication_metadata"))
         if tag=="time" and (a.get("itemprop")=="datePublished" or a.get("pubdate") is not None) and a.get("datetime"):
@@ -41,7 +43,10 @@ class Metadata(HTMLParser):
             self.ld=True; self.buf=[]
     def handle_data(self,data):
         if self.ld: self.buf.append(data)
+        if self.heading is not None: self.heading.append(data)
     def handle_endtag(self,tag):
+        if tag=="h1" and self.heading is not None:
+            self.h1.append(norm("".join(self.heading)));self.heading=None
         if tag=="script" and self.ld:
             self.ld=False
             try: obj=json.loads("".join(self.buf))
@@ -63,9 +68,15 @@ def extract_records(url,html,start=None,end=None):
     parser=Metadata(); parser.feed(html)
     text=normalize_html(html)
     lines=[norm(x) for x in text.splitlines() if norm(x)]
+    # The release section can start below its owning SDK heading. Preserve
+    # a unique literal page-scope heading, not a dependency name or URL slug.
+    # Never attach headings from a shared release index or generic version.
+    sdk_headers=[line for line in parser.h1 if line in lines[:12] and re.fullmatch(r".{2,100}\bSDK\s+release notes",line,re.I)]
+    sdk_heading=sdk_headers[0] if len(parser.h1)==1 and len(sdk_headers)==1 and re.search(r"(?:release-notes|changelog)(?:/|$)",urlsplit(url).path,re.I) else None
     records=[]
     def add(d,quote,kind,body):
         if not d or (start and d<start) or (end and d>end) or len(body)<40: return
+        if sdk_heading and sdk_heading not in body.splitlines(): body=sdk_heading+"\n"+body
         body=body[:3600]
         eid=hashlib.sha256((url+"\n"+d.isoformat()+"\n"+body).encode()).hexdigest()[:24]
         records.append({"evidence_id":eid,"source_url":url,"published_at":d.isoformat(),"date_quote":quote,"date_origin":kind,"text":body})

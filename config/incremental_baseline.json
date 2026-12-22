@@ -1,0 +1,71 @@
+{
+  "window_start": "2026-12-07",
+  "window_end": "2026-12-13",
+  "baseline_run": 50979827329,
+  "artifact": 17514942720,
+  "metrics": {
+    "baseline_organizations": 29,
+    "baseline_sources": 407,
+    "baseline_accessible_sources": 372,
+    "baseline_source_errors": 35,
+    "baseline_tokens": 491789,
+    "baseline_search_tokens": 381243,
+    "baseline_qualified_source_recall": 0.7142857142857143,
+    "reference_sources": 7,
+    "history_hint_recall": 1.0,
+    "history_hints": 32,
+    "optimizely_simulated_revalidation": true,
+    "actual_web_requests": 0
+  },
+  "reference_sources": [
+    {
+      "company": "Bloomreach",
+      "segment": "Search & Discovery",
+      "source_url": "https://documentation.bloomreach.com/discovery/changelog/release-2026-81",
+      "date": "2026-12-09",
+      "prior_title": "Search components"
+    },
+    {
+      "company": "Bloomreach",
+      "segment": "Content Personalization",
+      "source_url": "https://documentation.bloomreach.com/engagement/docs/flutter-sdk-release-notes",
+      "date": "2026-12-07",
+      "prior_title": "Flutter SDK"
+    },
+    {
+      "company": "Bloomreach",
+      "segment": "Content Personalization",
+      "source_url": "https://documentation.bloomreach.com/engagement/docs/react-native-sdk-release-notes",
+      "date": "2026-12-07",
+      "prior_title": "native iOS SDK"
+    },
+    {
+      "company": "Coveo",
+      "segment": "Search & Discovery",
+      "source_url": "https://docs.coveo.com/resources/product-news/",
+      "date": "2026-12-08",
+      "prior_title": "Coveo Platform"
+    },
+    {
+      "company": "Adobe Target",
+      "segment": "Content Personalization",
+      "source_url": "https://experienceleague.adobe.com/en/docs/release-notes/experience-cloud/current",
+      "date": "2026-12-11",
+      "prior_title": "Adobe Target"
+    },
+    {
+      "company": "Optimizely",
+      "segment": "Content Personalization",
+      "source_url": "https://www.optimizely.com/company/press/microsoft-ai",
+      "date": "2026-12-09",
+      "prior_title": "Variation Development Agent"
+    },
+    {
+      "company": "Shopify Engineering",
+      "segment": "Adjacent Commerce Engineering",
+      "source_url": "https://shopify.engineering/rust",
+      "date": "2026-12-08",
+      "prior_title": "Storefront Renderer"
+    }
+  ]
+}

@@ -106,6 +106,14 @@ def gate(f,config):
     examined=ids(changes+products)
     def failure(axis,kind,reason,used):
         return {"axis":axis,"kind":kind,"reason":reason,"examined_span_ids":used}
+    # A proposed method is not an implementation. Do not automatically
+    # relabel a positive verdict; require a correctly supported decision.
+    kind=f.get("qualification",{}).get("kind")
+    proposal_ids=ids(changes+products+[c for c in f["verified_claims"] if c["kind"]=="capability"])
+    proposal=any(re.search(r"\b(?:we propose|proposed (?:method|standard|framework|protocol))\b",spans[s],re.I) for s in proposal_ids)
+    execution=any(re.search(r"\b(?:we|our team|engineers) (?:built|implemented|deployed|shipped|launched|migrated)\b",spans[s],re.I) for s in change_ids)
+    if kind=="implementation" and proposal and not execution:
+        return failure("novelty","insufficient_novelty","proposal_not_implementation",proposal_ids)
     aliases=profile(f,config).get("monitored_product_aliases",[])
     if aliases:
         # A product heading alone establishes identity only for that product.
