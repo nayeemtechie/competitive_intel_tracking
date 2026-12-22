@@ -1,18 +1,52 @@
-# competitive_intel_tracking
+# Competitive Intelligence — Commerce Product Radar
 
-## Commerce Product Radar
+Evidence-first weekly product and engineering intelligence for 29 organizations across search, discovery, personalization and adjacent commerce engineering. The project is in production-readiness validation; version 1.0 is not yet certified.
 
-Initial static prototype for product launches, feature enhancements and architecture insights. All 22 vendors are configured; sources are candidate URLs requiring validation. No fabricated announcements.
+## Architecture
 
-## Run locally
+```mermaid
+flowchart LR
+    A[Monday 08:00 IST] --> B[Registry, feeds, history and approved source retrieval]
+    B --> C[Bounded fallback search]
+    C --> D[Dated evidence and atomic claims]
+    B --> D
+    D --> E[Independent fact verification]
+    E --> F[Qualification and independent challenge]
+    F --> G[Private digest and operational readiness]
+    G --> H{Human editorial review}
+    H -->|Approved findings only| I[Publication PR]
+    I --> J[Static public radar]
+    K[Provider budget ledger] -.-> C
+    K -.-> D
+    K -.-> E
+    K -.-> F
+```
+
+## Offline development
+
+Python 3.12 and Node.js (for pure website filter tests). No provider keys or live source requests are required.
 
 ```sh
-python3 -m http.server 8000 --directory site
+python -m intel.offline_tests
+node --test tests/site_filters.test.js
+python -m http.server 8000 --directory site
 ```
-Open http://localhost:8000. For Netlify, publish the site directory with no build command.
 
-## Content contract
+Open http://localhost:8000 for the public site preview. Netlify serves only the `site/` directory. The site may be empty until a human-approved publication PR is merged.
 
-site/updates.json is an array of approved articles with company, segment, title, summary, published_at (ISO date), source_url, architecture, owner_value, maturity, and status (must be approved). Only public, reviewed content belongs in this file.
+## Operations
 
-This prototype uses plain HTML/CSS/JS to avoid dependency and deployment friction. Astro migration, live monitoring, agent calls, persistent history and scheduled publishing are not implemented. See docs/architecture.md.
+The existing GitHub Actions weekly workflow runs Mondays at 02:30 UTC (08:00 IST). Manual live runs and paid model replays require explicit opt-in. Do not dispatch either for routine pull-request testing. Configure the provider/model through the repository variables and authorized secrets; never store credentials in the repository or public site.
+
+- [Cost governance and stage selection](docs/phase-9.2.3-api-cost-governance.md)
+- [Production readiness, review and release checklist](docs/production-readiness.md)
+- [Source reliability](docs/phase-9.2.1-source-reliability.md)
+- [Incremental discovery](docs/phase-9.2.2-incremental-discovery.md)
+
+Generated weekly artifacts include the digest, source health, evidence and qualification audit, provider usage and production-readiness checks. Treat diagnostic artifacts as non-public and restrict access at the repository level.
+
+## Editorial publication
+
+Review original sources and the private evidence/qualification audit, explicitly approve the full digest and each selected finding, and use `python -m intel.publish reviewed.json --confirm-reviewed`. This exports an allowlisted public record, not private evidence or diagnostics. Inspect the diff and open a separate publication PR; never automatically publish a draft. The export does not automatically approve, commit, merge, or deploy.
+
+The public interface supports organization, category, technology, keyword and date filters. No client-side API credentials.
