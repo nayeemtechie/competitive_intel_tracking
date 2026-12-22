@@ -21,7 +21,7 @@ def candidate_skip_reason(url):
     return None
 
 def release_index_evidence(pages, rules, start, end):
-    """A configured index may avert a second paid query, never the first.
+    """A configured index may avert a redundant paid query.
     Require a date-bound, product-specific versioned release section, not a listing.
     This is a discovery hint only: every record still faces normal review.
     """

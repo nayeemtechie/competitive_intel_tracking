@@ -54,7 +54,7 @@ class DiscoveryOptimizationTests(unittest.TestCase):
         return calls,trace,seen,received,errors
 
     def test_release_index_keeps_primary_and_full_records(self):
-        calls,trace,seen,received,errors=self.run_source([RECORD,UNRELATED])
+        calls,trace,seen,received,errors=self.run_source([RECORD,UNRELATED],{"deterministic_first":False})
         self.assertEqual(calls,["primary"])
         self.assertEqual(set(received),{RECORD["evidence_id"],UNRELATED["evidence_id"]})
         self.assertFalse(errors)
@@ -63,8 +63,15 @@ class DiscoveryOptimizationTests(unittest.TestCase):
         self.assertTrue(any(x["stage"]=="fallback_search_skipped" for x in trace))
         self.assertEqual(len(seen),len(set(seen)))
 
+    def test_authoritative_single_source_skips_paid_search_but_keeps_full_records(self):
+        calls,trace,seen,received,errors=self.run_source([RECORD,UNRELATED])
+        self.assertEqual(calls,[])
+        self.assertEqual(set(received),{RECORD["evidence_id"],UNRELATED["evidence_id"]})
+        self.assertFalse(errors)
+        self.assertTrue(any(x["stage"]=="web_search_skipped" and x["reason"]=="verified_product_release_index" for x in trace))
+
     def test_unrelated_or_targeted_or_provider_failure_preserves_fallback(self):
-        for records,options,failure in [([UNRELATED],{},False),([RECORD],{"benchmark_feature":"specific feature"},False),([RECORD],{},True),([],{},False)]:
+        for records,options,failure in [([UNRELATED],{},False),([RECORD],{"benchmark_feature":"specific feature"},False),([RECORD],{"deterministic_first":False},True),([],{},False)]:
             with self.subTest(options=options,failure=failure,records=len(records)):
                 calls,trace,seen,received,errors=self.run_source(records,options,failure)
                 self.assertEqual(calls,["primary","fallback"])
