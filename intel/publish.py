@@ -5,6 +5,7 @@ from pathlib import Path
 from datetime import date
 from urllib.parse import urlsplit
 from .engineering import medium_scope, source_policy
+from .readiness import traceable
 
 ROOT=Path(__file__).resolve().parents[1]
 def main():
@@ -15,6 +16,8 @@ def main():
     digest=json.loads(args.reviewed.read_text())
     if digest.get("status")!="approved":
         p.error("Digest must be explicitly approved")
+    if digest.get("pipeline_stage")!="full":
+        p.error("Only a full pipeline digest can be published")
     start=date.fromisoformat(digest["week_start"])
     end=date.fromisoformat(digest["week_end"])
     if start>end:
@@ -24,6 +27,8 @@ def main():
     for item in digest["findings"]:
         if item.get("status")!="approved":
             p.error("Every included item must be approved")
+        if not traceable(item):
+            p.error("Every included item requires verified evidence and independent qualification")
         company=item["company"]
         if company not in vendors or item["segment"] not in vendors[company]["segments"]:
             p.error("Unknown vendor or segment")

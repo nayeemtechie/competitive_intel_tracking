@@ -81,11 +81,19 @@ jobs:
             python -m intel.history --state private_state/history.json "${seeds[@]}"
           fi
       - name: Research dated product developments
+        id: research
         run: |
           args=()
           if [ -n "$COMPANY" ]; then args+=(--company "$COMPANY"); fi
           if [ -n "$END_DATE" ]; then args+=(--end "$END_DATE"); fi
           python -m intel.hybrid --stage "$PIPELINE_STAGE" --history-state private_state/history.json "${args[@]}"
+      - name: Summarize production readiness (offline)
+        if: always() && env.PIPELINE_STAGE == 'full'
+        env:
+          INTEL_OFFLINE: '1'
+          RESEARCH_OUTCOME: ${{ steps.research.outcome }}
+        run: |
+          python -m intel.readiness --digest private_data/weekly-digest.json --out private_data --research-outcome "${RESEARCH_OUTCOME:-skipped}" --step-summary
       - name: Upload private digest
         if: always()
         uses: actions/upload-artifact@v6

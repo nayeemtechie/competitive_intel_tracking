@@ -1,0 +1,8 @@
+{
+  "minimum_source_accessibility": 0.9,
+  "minimum_precision": 0.9,
+  "minimum_reference_recall": 0.85,
+  "minimum_precision_sample": 5,
+  "minimum_reference_sample": 5,
+  "minimum_consecutive_scheduled_runs": 2
+}
