@@ -141,8 +141,15 @@ def assess(digest, vendors, policy, review=None, provenance=None):
     check("known_development_recall", recall>=policy["minimum_reference_recall"] if recall is not None else None,
           {"ratio":recall,"reference_size":len(references) if isinstance(references,list) else 0})
     status = "not_ready" if any(c["status"]=="fail" for c in checks.values()) else "pending_review" if any(c["status"]=="unverified" for c in checks.values()) else "ready"
+    handoff=digest.get("scheduler_intake",{})
+    scheduler_metrics={}
+    if isinstance(handoff,dict) and handoff.get("mode") in ("off","shadow","preferred"):
+        scheduler_metrics={"scheduler_mode":handoff["mode"],"scheduler_handoff_status":handoff.get("status") if handoff.get("status") in ("available","unavailable","disabled") else None,
+                           "scheduler_candidate_urls":handoff.get("candidate_urls") if type(handoff.get("candidate_urls")) is int else None,
+                           "scheduler_routed_segments":sum(x.get("decision")=="scheduler" for x in handoff.get("routes",[]) if isinstance(x,dict)),
+                           "scheduler_fallback_segments":sum(x.get("decision")=="fallback" for x in handoff.get("routes",[]) if isinstance(x,dict))}
     return {"status":status,"checks":checks,"provenance":metadata,"week_start":digest.get("week_start"),"week_end":digest.get("week_end"),
-            "metrics":{"organizations":len(set(attempted)),"qualified_findings":len(findings),"source_accessibility":accessibility,"estimated_cost_usd":cost,"accounted_tokens":tokens,"independent_precision":precision,"reference_recall":recall}}
+            "metrics":{"organizations":len(set(attempted)),"qualified_findings":len(findings),"source_accessibility":accessibility,"estimated_cost_usd":cost,"accounted_tokens":tokens,"independent_precision":precision,"reference_recall":recall,**scheduler_metrics}}
 
 def consecutive_ready(previous,current):
     """Only two distinct consecutive, scheduled, reviewed full runs qualify."""

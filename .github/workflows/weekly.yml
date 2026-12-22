@@ -50,6 +50,7 @@ jobs:
       PIPELINE_STAGE: ${{ inputs.stage || 'full' }}
       COMPANY: ${{ inputs.company }}
       END_DATE: ${{ inputs.end_date }}
+      SCHEDULER_MODE: ${{ vars.SCHEDULER_MODE || 'shadow' }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -80,13 +81,32 @@ jobs:
             done
             python -m intel.history --state private_state/history.json "${seeds[@]}"
           fi
+      - name: Fetch scheduler URL handoff (scheduled runs only)
+        if: github.event_name == 'schedule' && env.SCHEDULER_MODE != 'off'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p private_state
+          set -o pipefail
+          # Read one JSON data file only. Never check out or execute the intake branch.
+          rm -f private_state/scheduler-candidates.json
+          if timeout 45s gh api "repos/$GITHUB_REPOSITORY/contents/scheduler-inbox/candidates.json?ref=scheduler-intake" --jq '.content' | base64 --decode > private_state/scheduler-candidates.json; then
+            echo "Scheduler handoff downloaded; pipeline will validate schema, window and URLs."
+          else
+            rm -f private_state/scheduler-candidates.json
+            echo "::notice::Scheduler handoff unavailable; existing discovery remains active."
+          fi
       - name: Research dated product developments
         id: research
         run: |
           args=()
           if [ -n "$COMPANY" ]; then args+=(--company "$COMPANY"); fi
           if [ -n "$END_DATE" ]; then args+=(--end "$END_DATE"); fi
-          python -m intel.hybrid --stage "$PIPELINE_STAGE" --history-state private_state/history.json "${args[@]}"
+          mode=off
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            case "$SCHEDULER_MODE" in shadow|preferred|off) mode="$SCHEDULER_MODE";; *) echo "::warning::Unknown SCHEDULER_MODE; using existing discovery";; esac
+          fi
+          python -m intel.hybrid --stage "$PIPELINE_STAGE" --history-state private_state/history.json --scheduler-mode "$mode" --scheduler-inbox private_state/scheduler-candidates.json "${args[@]}"
       - name: Summarize production readiness (offline)
         if: always() && env.PIPELINE_STAGE == 'full'
         env:

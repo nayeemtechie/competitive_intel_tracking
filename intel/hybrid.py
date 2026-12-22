@@ -15,6 +15,7 @@ from xml.etree import ElementTree as ET
 from monitor.collector import Collector, normalize_html
 from .llm import settings, complete, request_json
 from .budget import Budget, load_policy, tokens as provider_tokens
+from .scheduler_intake import load_intake, compare as compare_scheduler
 from .research import (ROOT, ANALYZE, VERIFY, RESEARCH, decode, diagnostic,
                        eligible_links, validate_item, select_vendors)
 from .report import write_reports
@@ -190,6 +191,12 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             if history: history.invalidate(url)
             health.append(detail); errors.append(detail); cache[url]=None
             return None
+    def scheduler_urls(seg):
+        row=cfg.get("scheduler_intake",{}).get((vendor["name"],seg),{"reason":"no_handoff","urls":[]})
+        return row["urls"],row["reason"]
+    preferred=cfg.get("scheduler_mode")=="preferred" and not cfg.get("benchmark_feature") and cfg.get("stage")!="discovery"
+    def route(seg,decision,reason,urls=()):
+        trace.append({"company":vendor["name"],"segment":seg,"stage":"scheduler_route","decision":decision,"reason":reason,"candidate_count":len(urls)})
     def call(system,prompt):
         return decode(ask(system,json.dumps(prompt),config))
     if engineering:
@@ -251,6 +258,23 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                         local=rank_links(html_links,hosts)
                         local.sort(key=lambda r: engineering_relevant(r["label"]+" "+urlsplit(r["url"]).path.replace("-"," ").replace("_"," ")),reverse=True)
                         candidates(local,"followup",8)
+                # Try scheduler URLs only at the original web-search boundary.
+                # Failed/partial scheduler attempts must not hide existing fallback.
+                urls,reason=scheduler_urls(seg)
+                scheduler_attempted=bool(preferred and not usable() and urls)
+                scheduler_ok=False
+                if scheduler_attempted:
+                    original_pages=list(pages); original_attempted=dict(attempted)
+                    candidates(allowed_rows([{"url":u,"label":"Scheduler candidate"} for u in urls]),"scheduler_candidate",8)
+                    scheduler_ok=not errors and all(attempted.get(article_key(u))=="parsed" and any(
+                        article_key(p["url"])==article_key(u) and any(str(start)<=r["published_at"]<=str(end) and engineering_relevant(r["text"]) for r in p.get("evidence",[]))
+                        for p in pages) for u in urls) and usable()
+                    if not scheduler_ok:
+                        pages[:]=original_pages
+                        attempted.clear(); attempted.update(original_attempted)
+                    route(seg,"scheduler" if scheduler_ok else "fallback","verified_dated_article_evidence" if scheduler_ok else "candidate_validation_failed",urls)
+                else:
+                    route(seg,"existing",reason if preferred else cfg.get("scheduler_mode","off"),urls)
                 # Searching for the same known URLs cannot repair parsing.
                 known_parse_failure=bool(known_dated) and all(attempted.get(k) in ("parse_failed","date_conflict") for k in known_dated)
                 if not usable() and not known_parse_failure:
@@ -305,6 +329,27 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                 # ordering and evidence cap when independent search is needed.
                 get(entry["url"],"followup")
         official[seg]=(pages,links)
+    scheduler_pages={}
+    scheduler_reason="no_handoff"
+    if preferred:
+        for seg in vendor["segments"]:
+            urls,scheduler_reason=scheduler_urls(seg)
+            if not urls: break
+            validated=[]
+            for url in urls:
+                page=get(url,"scheduler_candidate")
+                if not page or not page.get("text") or not any(str(start)<=r["published_at"]<=str(end) for r in page.get("evidence",[])):
+                    scheduler_reason="candidate_validation_failed"; break
+                validated.append(page)
+            if len(validated)!=len(urls): break
+            scheduler_pages[seg]=validated
+    use_scheduler=preferred and len(scheduler_pages)==len(vendor["segments"]) and not errors
+    for seg in vendor["segments"]:
+        urls,reason=scheduler_urls(seg)
+        route(seg,"scheduler" if use_scheduler else "fallback" if preferred else "existing",
+              "verified_dated_source_candidates" if use_scheduler else (scheduler_reason if not errors else "source_errors") if preferred else cfg.get("scheduler_mode","off"),urls)
+        if use_scheduler:
+            official[seg][0].extend(scheduler_pages[seg])
     primary_failed=False
     # Only an explicitly configured, dated product release index can replace
     # primary search, and only when every segment has that coverage and no
@@ -313,8 +358,8 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         release_index_evidence(official[seg][0],[r for r in cfg.get("release_index_profiles",{}).get(vendor["name"],[]) if r["segment"]==seg],start,end)
         for seg in vendor["segments"]) and all(any(clean_url(url)==clean_url(r["url"]) and r["segment"]==seg for r in cfg.get("release_index_profiles",{}).get(vendor["name"],[])) for seg,url,_ in sources))
     try:
-        hits=[] if authoritative else search_once({**cfg,"engineering":engineering,"publication_scopes":sorted(publications)})
-        trace.append({"company":vendor["name"],"stage":"web_search_skipped" if authoritative else "web_search","reason":"verified_product_release_index" if authoritative else "coverage_gap","urls":[x["url"] for x in hits]})
+        hits=[] if authoritative or use_scheduler else search_once({**cfg,"engineering":engineering,"publication_scopes":sorted(publications)})
+        trace.append({"company":vendor["name"],"stage":"web_search_skipped" if authoritative or use_scheduler else "web_search","reason":"scheduler_verified_candidates" if use_scheduler else "verified_product_release_index" if authoritative else "coverage_gap","urls":[x["url"] for x in hits]})
     except Exception as exc:
         primary_failed=True
         hits=[]; errors.append({"company":vendor["name"],**diagnostic(exc,"web_search"),**getattr(exc,"safe_detail",{})})
@@ -338,7 +383,9 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         pages,local_links=official[seg]
         rules=[r for r in cfg.get("release_index_profiles",{}).get(vendor["name"],[]) if r["segment"]==seg]
         authority=[] if cfg.get("benchmark_feature") or primary_failed or errors else release_index_evidence(pages,rules,start,end)
-        if weak_initial and authority:
+        if use_scheduler:
+            trace.append({"company":vendor["name"],"segment":seg,"stage":"fallback_search_skipped","reason":"scheduler_verified_candidates"})
+        elif weak_initial and authority:
             trace.append({"company":vendor["name"],"segment":seg,"stage":"fallback_search_skipped","reason":"verified_product_release_index","evidence_ids":authority})
         elif weak_initial:
             # Preserve the existing fallback budget for vendors without verified
@@ -434,6 +481,8 @@ def main():
     p.add_argument("--stage",choices=("full","discovery","reviewed-extraction","qualification"),default="full")
     p.add_argument("--captured-audit",type=Path,help="Existing private qualification-audit.json for diagnostic qualification only")
     p.add_argument("--budget-config",type=Path)
+    p.add_argument("--scheduler-mode",choices=("off","shadow","preferred"),default="off")
+    p.add_argument("--scheduler-inbox",type=Path)
     args=p.parse_args(); start=args.end-timedelta(days=6)
     if (args.stage=="qualification") != bool(args.captured_audit): p.error("--captured-audit is required only for qualification")
     if args.stage=="qualification":
@@ -448,6 +497,11 @@ def main():
     config=settings(require_key=args.stage!="discovery"); config["budget"]=Budget(load_policy(args.budget_config)); usage=[]; config["usage_log"]=usage
     cfg["stage"]=args.stage
     vendors=select_vendors(json.loads((ROOT/"site/vendors.json").read_text()),args.company)
+    # Load the full registry for the handoff contract, but retain --company behavior.
+    registry=json.loads((ROOT/"site/vendors.json").read_text())
+    scheduler_report,intake=load_intake(args.scheduler_inbox,registry,cfg,start,args.end) if args.scheduler_mode!="off" else ({"status":"disabled","reason":"mode_off"}, {})
+    cfg["scheduler_mode"]=args.scheduler_mode
+    cfg["scheduler_intake"]=intake
     findings=[]; health=[]; errors=[]; trace=[]; rejected=[]
     collector=Collector(timeout=15)
     from .history import History
@@ -496,10 +550,13 @@ def main():
         observed={(e["company"],e["segment"],r["source_url"],r["published_at"]) for e in trace if e.get("stage")=="evidence" for r in e["records"]}
         qualified={(f["company"],f["segment"],f["source_url"],f["published_at"]) for f in findings}
         live["historical_reference"]={"sources":len(refs),"observed":len(observed & refs.keys()),"qualified":len(qualified & refs.keys()),"qualified_source_recall":len(qualified & refs.keys())/len(refs)}
+    scheduler_report.update(mode=args.scheduler_mode,routes=[e for e in trace if e.get("stage")=="scheduler_route"])
+    scheduler_report["comparison"]=compare_scheduler(intake,trace,findings) if intake else None
+    report["scheduler_intake"]=scheduler_report
     report["live_metrics"]=live
     out=ROOT/"private_data" if args.stage=="full" else ROOT/"private_data"/("stage-"+args.stage); out.mkdir(parents=True,exist_ok=True)
     for name,obj in {"weekly-digest":report,"qualification-audit":{"metrics":quality,"held":held,"duplicates":duplicates,"raw_findings":raw_findings},"source-health":health,"research-trace":trace,"rejected-findings":rejected,
-                     "llm-usage":usage,"provider-usage":budget_report,"search-preflight":cfg["search_preflight"],"execution-summary":{"provider_usage":budget_report,"live_metrics":live,"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"claim_metrics":claim_metrics(trace)}}.items():
+                     "llm-usage":usage,"provider-usage":budget_report,"scheduler-intake":scheduler_report,"search-preflight":cfg["search_preflight"],"execution-summary":{"provider_usage":budget_report,"scheduler_intake":scheduler_report,"live_metrics":live,"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"claim_metrics":claim_metrics(trace)}}.items():
         (out/(name+".json")).write_text(json.dumps(obj,indent=2)+"\n")
     if history and args.stage=="full":
         for event in trace:
