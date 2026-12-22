@@ -14,6 +14,7 @@ from html.parser import HTMLParser
 from xml.etree import ElementTree as ET
 from monitor.collector import Collector, normalize_html
 from .llm import settings, complete, request_json
+from .budget import Budget, load_policy, tokens as provider_tokens
 from .research import (ROOT, ANALYZE, VERIFY, RESEARCH, decode, diagnostic,
                        eligible_links, validate_item, select_vendors)
 from .report import write_reports
@@ -106,20 +107,7 @@ def search_payload(model,prompt,context_size=None):
             "tool_choice":"required","max_output_tokens":1500}
 
 def search_preflight(cfg,usage):
-    provider=os.getenv("SEARCH_PROVIDER") or cfg["search_provider"]
-    if provider=="none": return {"status":"disabled"}
-    try:
-        if provider!="openai": raise ValueError("Unsupported search provider")
-        key=os.getenv("OPENAI_API_KEY")
-        if not key: raise ValueError("Missing search provider key")
-        data=request_json("https://api.openai.com/v1/responses",
-            search_payload(os.getenv("SEARCH_MODEL") or cfg["search_model"],"Search for the official OpenAI API documentation and cite its URL."),
-            {"Authorization":"Bearer "+key},90,usage,"search_preflight")
-        if not any(x.get("type")=="web_search_call" and x.get("status")=="completed" for x in data.get("output",[])):
-            return {"status":"failed","reason":"No completed search tool call"}
-        return {"status":"ok"}
-    except Exception as exc:
-        return {"status":"failed",**diagnostic(exc,"search_preflight"),**getattr(exc,"safe_detail",{})}
+    return {"status":"deferred","reason":"provider_validated_on_first_real_search"}
 
 def discover(vendor,start,end,hosts,cfg,usage):
     provider=os.getenv("SEARCH_PROVIDER") or cfg["search_provider"]
@@ -134,7 +122,9 @@ def discover(vendor,start,end,hosts,cfg,usage):
     if scope: extra+=" Also search only these Medium publication paths: "+", ".join("site:medium.com/"+p for p in scope)+". Do not use other Medium pages."
     payload=search_payload(os.getenv("SEARCH_MODEL") or cfg["search_model"],
         discovery_prompt(vendor,start,end,search_sites,cfg.get("benchmark_feature"),cfg.get("fallback_search",False),cfg.get("engineering",False)) + extra, cfg.get("search_context_size"))
-    data=request_json("https://api.openai.com/v1/responses",payload,{"Authorization":"Bearer "+key},90,usage,"search")
+    budget=cfg.get("budget")
+    if budget: payload["max_tool_calls"]=budget.policy["max_web_tool_calls_per_request"]
+    data=request_json("https://api.openai.com/v1/responses",payload,{"Authorization":"Bearer "+key},90,usage,"search",budget=budget,provider="openai",vendor=vendor)
     urls=[]
     for o in data.get("output",[]):
         if o.get("type")=="web_search_call":
@@ -145,6 +135,8 @@ def discover(vendor,start,end,hosts,cfg,usage):
     return window_rank([{"url":u,"label":"Search result"} for u in urls],hosts,start,end,cfg.get("benchmark_feature"))[:12]
 
 def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=complete,fetch=retrieve,search=discover,history=None):
+    config={**config,"vendor":vendor["name"]}
+    cfg={**cfg,"budget":config.get("budget")}
     sources=[(s["segment"],s["url"],"explicit_feed" if s.get("kind") in ("rss","atom") else "registry") for s in vendor["sources"]]
     publications=source_policy(vendor)
     engineering=vendor.get("source_type")=="engineering"
@@ -165,6 +157,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         return window_rank([x for x in rows if trusted(clean_url(x.get("url","")) or "",hosts) and candidate_allowed(clean_url(x.get("url","")) or "", "discovered")],hosts,start,end,cfg.get("benchmark_feature"))
     def search_once(options):
         nonlocal search_calls
+        if cfg.get("stage")=="discovery": return []
         if search_calls>=max(0,int(cfg.get("max_search_calls_per_vendor",2))): return []
         search_calls+=1
         return search(vendor["name"],start,end,hosts,options,usage)
@@ -275,7 +268,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                 coverage_status="partial" if (failed or errors) and records else "evidence_unavailable" if (failed or errors) and not records else "verified_evidence" if records else "no_qualifying_evidence"
                 trace.append({"company":vendor["name"],"segment":seg,"stage":"evidence_coverage","status":coverage_status,"attempted_articles":len(attempted),"parsed_articles":sum(v=="parsed" for v in attempted.values()),"failed_articles":failed,"qualifying_records":len(records),"known_dated_candidates":len(known_dated),"outcomes":[{"url_key":list(k),"status":v} for k,v in attempted.items()]})
                 trace.append({"company":vendor["name"],"segment":seg,"stage":"evidence","records":records})
-                if not records: continue
+                if not records or cfg.get("stage")=="discovery": continue
                 verified,events=research_facts(vendor["name"],seg,records,start,end,config,ask)
                 findings.extend(verified)
                 for event in events:
@@ -306,11 +299,22 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                     pages.append(page)
                     history.metrics["history_revalidated"]+=int(any(str(start)<=r["published_at"]<=str(end) for r in page.get("evidence",[])))
             if hints: trace.append({"company":vendor["name"],"segment":seg,"stage":"history_discovery","urls":[x["url"] for x in hints]})
+        if cfg.get("deterministic_first"):
+            for entry in ranked(links)[:8]:
+                page=get(entry["url"],"followup")
+                if page and page["text"] and all(p["url"]!=page["url"] for p in pages):
+                    pages.append(page)
         official[seg]=(pages,links)
     primary_failed=False
+    # Only an explicitly configured, dated product release index can replace
+    # primary search, and only when every segment has that coverage and no
+    # source failed. Ordinary dated articles do not establish completeness.
+    authoritative=bool(cfg.get("deterministic_first") and not errors and not cfg.get("benchmark_feature") and all(
+        release_index_evidence(official[seg][0],[r for r in cfg.get("release_index_profiles",{}).get(vendor["name"],[]) if r["segment"]==seg],start,end)
+        for seg in vendor["segments"]) and all(any(clean_url(url)==clean_url(r["url"]) and r["segment"]==seg for r in cfg.get("release_index_profiles",{}).get(vendor["name"],[])) for seg,url,_ in sources))
     try:
-        hits=search_once({**cfg,"engineering":engineering,"publication_scopes":sorted(publications)})
-        trace.append({"company":vendor["name"],"stage":"web_search","urls":[x["url"] for x in hits]})
+        hits=[] if authoritative else search_once({**cfg,"engineering":engineering,"publication_scopes":sorted(publications)})
+        trace.append({"company":vendor["name"],"stage":"web_search_skipped" if authoritative else "web_search","reason":"verified_product_release_index" if authoritative else "coverage_gap","urls":[x["url"] for x in hits]})
     except Exception as exc:
         primary_failed=True
         hits=[]; errors.append({"company":vendor["name"],**diagnostic(exc,"web_search"),**getattr(exc,"safe_detail",{})})
@@ -346,9 +350,12 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
         try:
             if links:
                 plan={}
-                if planning_calls<max(0,int(cfg.get("max_planning_calls_per_vendor",1))):
+                if cfg.get("stage")!="discovery" and planning_calls<max(0,int(cfg.get("max_planning_calls_per_vendor",1))):
                     planning_calls+=1
-                    plan=call(RESEARCH,{"vendor":vendor["name"],"start":str(start),"end":str(end),"links":links[:30]})
+                    try:
+                        plan=call(RESEARCH,{"vendor":vendor["name"],"start":str(start),"end":str(end),"links":links[:30]})
+                    except Exception as exc:
+                        errors.append({"company":vendor["name"],"segment":seg,**diagnostic(exc,"planning"),**getattr(exc,"safe_detail",{})})
                 ids=plan.get("followups",[]) if isinstance(plan,dict) else []
                 if not isinstance(ids,list): ids=[]
                 selected=list(dict.fromkeys(i for i in ids if type(i) is int and 0<=i<min(len(links),30)))[:max(0,int(cfg.get("max_pages_per_source",4)))]
@@ -398,7 +405,7 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
                           "status":"partial" if errors and records else "evidence_unavailable" if errors or not pages else "dated_evidence" if records else "no_dated_evidence",
                           "dated_records":len(records),"accessible_pages":len(pages),"source_errors":len(errors)})
             trace.append({"company":vendor["name"],"segment":seg,"stage":"evidence","records":records})
-            if not records: continue
+            if not records or cfg.get("stage")=="discovery": continue
             verified,events=research_facts(vendor["name"],seg,records,start,end,config,ask)
             findings.extend(verified)
             for event in events:
@@ -410,14 +417,36 @@ def run_vendor(vendor,start,end,collector,config,cfg,usage,trace,rejected,ask=co
             errors.append({"company":vendor["name"],"segment":seg,**diagnostic(exc,"analysis"),**getattr(exc,"safe_detail",{})})
     return finish()
 
+def qualify_by_vendor(rows, config):
+    # Independent challenger batches never mix vendors: every HTTP attempt
+    # (including repairs) is attributable to exactly one organization.
+    accepted=[];held=[];events=[]
+    for vendor in dict.fromkeys(f["company"] for f in rows):
+        a,h,e=qualify([f for f in rows if f["company"]==vendor],{**config,"vendor":vendor})
+        accepted.extend(a);held.extend(h);events.extend(e)
+    return accepted,held,events
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--company",action="append")
     p.add_argument("--end",type=date.fromisoformat,default=datetime.now(ZoneInfo("Asia/Kolkata")).date()-timedelta(days=1))
     p.add_argument("--history-state",type=Path,default=None)
+    p.add_argument("--stage",choices=("full","discovery","reviewed-extraction","qualification"),default="full")
+    p.add_argument("--captured-audit",type=Path,help="Existing private qualification-audit.json for diagnostic qualification only")
+    p.add_argument("--budget-config",type=Path)
     args=p.parse_args(); start=args.end-timedelta(days=6)
+    if (args.stage=="qualification") != bool(args.captured_audit): p.error("--captured-audit is required only for qualification")
+    if args.stage=="qualification":
+        config=settings(); config["budget"]=Budget(load_policy(args.budget_config)); usage=[]; config["usage_log"]=usage
+        rows=json.loads(args.captured_audit.read_text())["raw_findings"]
+        if args.company: rows=[r for r in rows if r["company"] in args.company]
+        qualified,held,events=qualify_by_vendor(rows,config)
+        out=ROOT/"private_data";out.mkdir(exist_ok=True)
+        (out/"qualification-stage-diagnostic.json").write_text(json.dumps({"status":"diagnostic_only","qualified":qualified,"held":held,"events":events,"provider_usage":config["budget"].report(),"usage":usage},indent=2)+"\n")
+        return 0
     cfg=json.loads((ROOT/"config/research.json").read_text())
-    config=settings(); usage=[]; config["usage_log"]=usage
+    config=settings(require_key=args.stage!="discovery"); config["budget"]=Budget(load_policy(args.budget_config)); usage=[]; config["usage_log"]=usage
+    cfg["stage"]=args.stage
     vendors=select_vendors(json.loads((ROOT/"site/vendors.json").read_text()),args.company)
     findings=[]; health=[]; errors=[]; trace=[]; rejected=[]
     collector=Collector(timeout=15)
@@ -438,16 +467,17 @@ def main():
         unique.setdefault(key,f)
     findings=list(unique.values())
     raw_findings=findings
-    qualified,held,quality_events=qualify(raw_findings,config)
+    qualified,held,quality_events=qualify_by_vendor(raw_findings,config) if args.stage=="full" else ([],[],[])
     findings,duplicates=consolidate_sources(qualified)
     trace.extend(quality_events)
     quality=quality_metrics(findings,held,duplicates)
     evidence_coverage=[x for x in trace if x.get("stage")=="evidence_coverage"]
     extraction_coverage=[x for x in trace if x.get("stage")=="extraction_coverage"]
-    state="partial" if errors or quality["unresolved"] or any(x["status"] in ("partial","evidence_unavailable") for x in evidence_coverage) or any(x["unresolved_records"] for x in extraction_coverage) else "complete"
+    budget_report=config["budget"].report()
+    state="partial" if args.stage!="full" or budget_report["status"]=="partial" or errors or any(x.get("status") in ("partial","evidence_unavailable") for x in trace if x.get("stage")=="commercial_discovery_coverage") or quality["unresolved"] or any(x["status"] in ("partial","evidence_unavailable") for x in evidence_coverage) or any(x["unresolved_records"] for x in extraction_coverage) else "complete"
     if not any(h["status"]=="accessible" for h in health): state="failed"
     report={"week_start":str(start),"week_end":str(args.end),"status":"draft","execution_status":state,
-            "provider":config["provider"],"model":config["model"],"companies_attempted":[v["name"] for v in vendors],
+            "pipeline_stage":args.stage,"provider_usage":budget_report,"provider":config["provider"],"model":config["model"],"companies_attempted":[v["name"] for v in vendors],
             "coverage":health,"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"discovery_metrics":[x for x in trace if x.get("stage")=="discovery_metrics"],"commercial_discovery_coverage":[x for x in trace if x.get("stage")=="commercial_discovery_coverage"],"findings":findings,"qualification_metrics":quality,"claim_metrics":claim_metrics(trace),"errors":errors,"search_preflight":cfg["search_preflight"],
             "notice":"Model-reviewed drafts; verify original sources before publishing. No findings does not establish no releases."}
     # Operational metrics are measurements, not evidence of unseen releases.
@@ -455,8 +485,8 @@ def main():
           "accessible_sources":sum(h["status"]=="accessible" for h in health),
           "source_errors":sum(h["status"]=="error" for h in health),
           "search_calls":sum(u.get("web_tool_calls",0) or 0 for u in usage),
-          "tokens":sum((u.get("usage") or {}).get("total_tokens",0) or 0 for u in usage),
-          "search_tokens":sum((u.get("usage") or {}).get("total_tokens",0) or 0 for u in usage if u.get("kind")=="search"),
+          "tokens":sum(sum(provider_tokens(u.get("usage")) or (0,0)) for u in usage),
+          "search_tokens":sum(sum(provider_tokens(u.get("usage")) or (0,0)) for u in usage if u.get("kind")=="search"),
           "qualified_findings":len(findings),"precision":"requires independent labels for newly observed findings"}
     if history:
         live["cache"]=dict(history.metrics)
@@ -467,11 +497,11 @@ def main():
         qualified={(f["company"],f["segment"],f["source_url"],f["published_at"]) for f in findings}
         live["historical_reference"]={"sources":len(refs),"observed":len(observed & refs.keys()),"qualified":len(qualified & refs.keys()),"qualified_source_recall":len(qualified & refs.keys())/len(refs)}
     report["live_metrics"]=live
-    out=ROOT/"private_data"; out.mkdir(exist_ok=True)
+    out=ROOT/"private_data" if args.stage=="full" else ROOT/"private_data"/("stage-"+args.stage); out.mkdir(parents=True,exist_ok=True)
     for name,obj in {"weekly-digest":report,"qualification-audit":{"metrics":quality,"held":held,"duplicates":duplicates,"raw_findings":raw_findings},"source-health":health,"research-trace":trace,"rejected-findings":rejected,
-                     "llm-usage":usage,"search-preflight":cfg["search_preflight"],"execution-summary":{"live_metrics":live,"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"claim_metrics":claim_metrics(trace)}}.items():
+                     "llm-usage":usage,"provider-usage":budget_report,"search-preflight":cfg["search_preflight"],"execution-summary":{"provider_usage":budget_report,"live_metrics":live,"status":state,"companies":len(vendors),"findings":len(findings),"errors":len(errors),"evidence_coverage":evidence_coverage,"extraction_coverage":extraction_coverage,"claim_metrics":claim_metrics(trace)}}.items():
         (out/(name+".json")).write_text(json.dumps(obj,indent=2)+"\n")
-    if history:
+    if history and args.stage=="full":
         for event in trace:
             if event.get("stage")=="evidence":
                 history.observe(event["company"],event["segment"],event["records"],findings)

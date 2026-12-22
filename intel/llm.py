@@ -6,10 +6,11 @@ from urllib.error import HTTPError, URLError
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
+from .budget import Budget, load_policy
 
 ROOT = Path(__file__).resolve().parents[1]
 
-def settings():
+def settings(require_key=True):
     config = json.loads((ROOT / "config/llm.json").read_text())
     provider = os.getenv("LLM_PROVIDER") or config["provider"]
     defaults = {
@@ -29,10 +30,10 @@ def settings():
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("LLM endpoint must be an HTTPS base URL without credentials")
     key = os.getenv(secret) or os.getenv("LLM_API_KEY")
-    if not key:
+    if not key and require_key:
         raise ValueError("Missing provider API key: " + secret)
     challenger=os.getenv("QUALIFICATION_CHALLENGER_MODEL") or config.get("qualification_challenger_models",{}).get(provider,{}).get(model) or model
-    return {**config, "provider":provider,"model":model,"base_url":base.rstrip("/"),"key":key,"qualification_challenger_model":challenger}
+    return {**config, "provider":provider,"model":model,"base_url":base.rstrip("/"),"key":key,"qualification_challenger_model":challenger,"budget":Budget(load_policy())}
 
 def complete(system, prompt, config):
     provider = config["provider"]
@@ -57,7 +58,7 @@ def complete(system, prompt, config):
         elif provider=="anthropic":
             payload["tools"]=[{"name":"product_findings","description":"Return validated product findings","input_schema":schema}]
             payload["tool_choice"]={"type":"tool","name":"product_findings"}
-    data = request_json(config["base_url"]+path,payload,headers,config["timeout_seconds"],config.get("usage_log"),config.get("usage_kind","analysis"))
+    data = request_json(config["base_url"]+path,payload,headers,config["timeout_seconds"],config.get("usage_log"),config.get("usage_kind","analysis"),budget=config.get("budget"),provider=provider,vendor=config.get("vendor","unassigned"))
     if provider == "anthropic":
         if schema:
             for x in data["content"]:
@@ -79,24 +80,35 @@ def safe_api_error(body):
             "api_error_type":err.get("type") if isinstance(err.get("type"),str) and err["type"] in codes else "unclassified",
             "api_error_param":err.get("param") if isinstance(err.get("param"),str) and err["param"] in params else None}
 
-def request_json(url,payload,headers,timeout,usage=None,kind="analysis"):
+def request_json(url,payload,headers,timeout,usage=None,kind="analysis",*,budget=None,provider="openai",vendor="unassigned"):
+    if os.getenv("INTEL_OFFLINE") == "1":
+        raise RuntimeError("Provider HTTP disabled in offline mode")
+    # Count every attempted HTTP request, including retryable failures.
     for attempt in range(3):
+        reservation = budget.reserve(provider,vendor,kind,payload) if budget else None
+        row={"kind":kind,"provider":provider,"model":payload.get("model"),"vendor":vendor,"attempt":attempt+1,"status":"error"}
         req=Request(url,data=json.dumps(payload).encode(),headers={**headers,"Content-Type":"application/json"},method="POST")
+        reported=None; web_calls=None
         try:
             with urlopen(req,timeout=timeout) as response: data=json.load(response)
-            if usage is not None:
-                usage.append({"kind":kind,"model":payload.get("model"),"status":"ok","usage":data.get("usage",{}),
-                              "web_tool_calls":sum(x.get("type")=="web_search_call" for x in data.get("output",[]))})
+            reported=data.get("usage",{})
+            web_calls=sum(x.get("type")=="web_search_call" for x in data.get("output",[]))
+            row.update(status="ok",usage=reported,web_tool_calls=web_calls)
             return data
         except HTTPError as exc:
             detail=safe_api_error(exc.read(16384))
             exc.safe_detail=detail
             code=detail["api_error_code"]
-            if usage is not None: usage.append({"kind":kind,"status":"error","http_status":exc.code,**detail})
+            row.update(status="error",http_status=exc.code,**detail)
             if code=="insufficient_quota" or exc.code not in (429,500,502,503,504) or attempt==2: raise
             retry=exc.headers.get("Retry-After","")
-            time.sleep(min(30,max(2**attempt,int(retry) if retry.isdigit() else 0)))
+            delay=min(30,max(2**attempt,int(retry) if retry.isdigit() else 0))
         except (URLError,TimeoutError):
-            if usage is not None: usage.append({"kind":kind,"status":"network_error"})
+            row.update(status="network_error")
             if attempt==2: raise
-            time.sleep(2**attempt)
+            delay=2**attempt
+        finally:
+            if reservation:
+                row.update(budget.settle(reservation,reported,web_calls))
+            if usage is not None: usage.append(row)
+        time.sleep(delay)

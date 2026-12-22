@@ -198,5 +198,6 @@
     "Optimizely": [
       "https://www.optimizely.com/company/press"
     ]
-  }
+  },
+  "deterministic_first": true
 }

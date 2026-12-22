@@ -115,7 +115,7 @@ def qualify(findings,config,ask=complete):
                 system=PROMPT+"\nEach candidate has an ID Fxx, claim aliases Cxx and span aliases Sxx. A reference Fxx_Cxx_Sxx is an allowed candidate-scoped pair. Return decisions as an object keyed by the supplied candidate IDs. Select references, not copied quotations. A positive result requires novelty, relevance and attribution all supported with valid evidence references. For negative or uncertain axes use none if no supporting reference exists. Assess every change, including versioned SDK, maintenance and security changes; these are legitimate enhancements when documented. Do not require a marketing launch. An article date is not a launch date."
                 if attempt==2: system+="\nCorrect only the unresolved decisions in this request. Do not revisit prior decisions."
                 error=False
-                try: raw=parse_qualification(ask(system,json.dumps({"candidates":[payload[k] for k in pending]}),{**config,"response_schema":schema,"usage_kind":"development_qualification" if attempt==1 else "development_qualification_repair"}))
+                try: raw=parse_qualification(ask(system,json.dumps({"candidates":[payload[k] for k in pending]}),{**config,"vendor":vendor,"response_schema":schema,"usage_kind":"development_qualification" if attempt==1 else "development_qualification_repair"}))
                 except Exception: raw=None;error=True
                 ds=raw.get("decisions") if isinstance(raw,dict) and set(raw)=={"decisions"} else None
                 shape={"type":type(raw).__name__,"decisions_type":type(ds).__name__,"unknown_keys":0,"rows":[]}
@@ -214,8 +214,10 @@ def challenge_positives(findings,config,ask=complete):
     challenge_config={**config}
     if config.get("qualification_challenger_model"):
         challenge_config["model"]=config["qualification_challenger_model"]
-    for offset in range(0,len(findings),4):
-        batch=findings[offset:offset+4]
+    by={}
+    for f in findings: by.setdefault(f["company"],[]).append(f)
+    batches=[rows[i:i+4] for rows in by.values() for i in range(0,len(rows),4)]
+    for batch in batches:
         candidates={f"F{i:02d}":f for i,f in enumerate(batch,1)}
         maps={};payload={}
         for k,f in candidates.items():
@@ -240,7 +242,7 @@ def challenge_positives(findings,config,ask=complete):
             schema=obj({"decisions":obj({k:obj({**{a:enum(("insufficient","contradicted","supported")) for a in AXES},**{a+"_ref":enum(["none"]+[r for r,(c,s) in maps[k].items() if a!="novelty" or (c["kind"]=="change" and change_signal(s["text"]))]) for a in AXES}}) for k in pending})})
             error=False
             try:
-                raw=parse_qualification(ask(CHALLENGE_PROMPT+("\nRepair only missing or malformed decisions." if attempt==2 else ""),json.dumps({"candidates":[payload[k] for k in pending]}),{**challenge_config,"response_schema":schema,"usage_kind":"qualification_challenge" if attempt==1 else "qualification_challenge_repair"}))
+                raw=parse_qualification(ask(CHALLENGE_PROMPT+("\nRepair only missing or malformed decisions." if attempt==2 else ""),json.dumps({"candidates":[payload[k] for k in pending]}),{**challenge_config,"vendor":batch[0]["company"],"response_schema":schema,"usage_kind":"qualification_challenge" if attempt==1 else "qualification_challenge_repair"}))
             except Exception: raw=None;error=True
             ds=raw.get("decisions") if isinstance(raw,dict) and set(raw)=={"decisions"} else None
             shape={"type":type(raw).__name__,"decisions_type":type(ds).__name__,"unknown_keys":sum(k not in pending for k in ds) if isinstance(ds,dict) else 0,"rows":[]}

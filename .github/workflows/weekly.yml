@@ -4,6 +4,15 @@ on:
     - cron: '30 2 * * 1'
   workflow_dispatch:
     inputs:
+      approve_live_run:
+        description: 'Explicit authorization for a manual live run'
+        type: boolean
+        default: false
+      stage:
+        description: 'Pipeline stage (partial stages produce diagnostics only)'
+        type: choice
+        options: [full, discovery, reviewed-extraction]
+        default: full
       company:
         description: 'Optional single vendor for smoke test'
         required: false
@@ -20,6 +29,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   digest:
+    if: github.event_name == 'schedule' || inputs.approve_live_run == true
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -33,6 +43,11 @@ jobs:
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
       SEARCH_PROVIDER: ${{ vars.SEARCH_PROVIDER }}
       SEARCH_MODEL: ${{ vars.SEARCH_MODEL }}
+      API_MAX_TOTAL_TOKENS: ${{ vars.API_MAX_TOTAL_TOKENS }}
+      API_MAX_ESTIMATED_COST_USD: ${{ vars.API_MAX_ESTIMATED_COST_USD }}
+      API_MAX_API_CALLS_PER_VENDOR: ${{ vars.API_MAX_API_CALLS_PER_VENDOR }}
+      API_RATES_USD_JSON: ${{ vars.API_RATES_USD_JSON }}
+      PIPELINE_STAGE: ${{ inputs.stage || 'full' }}
       COMPANY: ${{ inputs.company }}
       END_DATE: ${{ inputs.end_date }}
     steps:
@@ -40,7 +55,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m unittest discover -s tests -v
+      - run: python -m intel.offline_tests
       - name: Restore private discovery state
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,7 +85,7 @@ jobs:
           args=()
           if [ -n "$COMPANY" ]; then args+=(--company "$COMPANY"); fi
           if [ -n "$END_DATE" ]; then args+=(--end "$END_DATE"); fi
-          python -m intel.hybrid --history-state private_state/history.json "${args[@]}"
+          python -m intel.hybrid --stage "$PIPELINE_STAGE" --history-state private_state/history.json "${args[@]}"
       - name: Upload private digest
         if: always()
         uses: actions/upload-artifact@v6
@@ -80,7 +95,7 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
       - name: Persist private discovery state
-        if: success() && github.ref == 'refs/heads/main' && !inputs.company && !inputs.end_date
+        if: success() && github.ref == 'refs/heads/main' && !inputs.company && !inputs.end_date && (github.event_name == 'schedule' || inputs.stage == 'full')
         uses: actions/upload-artifact@v6
         with:
           name: discovery-state

@@ -223,6 +223,7 @@ def synthesize(record,claims,spans):
             "verified_evidence_spans":[spans[x] for x in sorted({x for c in claims for x in c["span_ids"]})]}
 
 def research_facts(company,segment,records,start,end,config,ask=complete):
+    config={**config,"vendor":company}
     diagnostics=[]; findings=[]
     records={r["evidence_id"]:r for r in records if publication_valid(r) and not headline_only(r) and str(start)<=r["published_at"]<=str(end)}
     engineering=segment in ENGINEERING_SEGMENTS
