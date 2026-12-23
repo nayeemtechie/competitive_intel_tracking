@@ -1,0 +1,77 @@
+name: Editorial visual comparison (offline)
+on:
+  push:
+    branches: [ux/visual-qa-45]
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      INTEL_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Render before and after using local data only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/radar-visual/before /tmp/radar-visual/after screenshots
+          git archive 5fb69cb510132ac72a93f773a8e759cd893cbd55 site | tar -x -C /tmp/radar-visual/before
+          cp -a site /tmp/radar-visual/after/
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/radar-visual >/tmp/radar-http.log 2>&1 &
+          CHROME=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
+          "$CHROME" --headless --no-sandbox --disable-dev-shm-usage --disable-background-networking --user-data-dir=/tmp/radar-chrome --remote-debugging-port=9222 about:blank >/tmp/radar-chrome.log 2>&1 &
+          cat >/tmp/radar-shot.mjs <<'JS'
+          import fs from 'node:fs/promises';
+          import assert from 'node:assert/strict';
+          const sleep = ms => new Promise(r=>setTimeout(r,ms));
+          let tabs;
+          for(let i=0;i<50;i++){try{tabs=await (await fetch('http://127.0.0.1:9222/json/list')).json();break}catch{await sleep(200)}}
+          const ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);
+          await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});
+          let seq=0;
+          const waiting=new Map();
+          ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&waiting.has(m.id)){const [r,j]=waiting.get(m.id);waiting.delete(m.id);m.error?j(Error(m.error.message)):r(m.result)}};
+          const call=(method,params={})=>new Promise((r,j)=>{const id=++seq;waiting.set(id,[r,j]);ws.send(JSON.stringify({id,method,params}));});
+          const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
+          await call('Page.enable'); await call('Network.enable');
+          await call('Network.setBlockedURLs',{urls:['https://*','http://*']});
+          await call('Network.setBlockedURLs',{urls:['https://*']});
+          for(const version of ['before','after']) for(const width of [1280,375]) for(const scheme of ['light','dark']){
+            const height=width===1280?1000:900;
+            await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+            await call('Emulation.setEmulatedMedia',{media:'screen',features:[{name:'prefers-color-scheme',value:scheme},{name:'prefers-reduced-motion',value:'reduce'}]});
+            await call('Page.navigate',{url:'http://127.0.0.1:8765/'+version+'/site/'});
+            let ready=false;
+            for(let i=0;i<80;i++){await sleep(100);try{ready=await evaluate("document.querySelectorAll('.finding').length === 3 && document.querySelector('#org-total').textContent==='29'");if(ready)break;}catch{}}
+            assert(ready,'approved data failed to render');
+            const stats=await evaluate("({width:innerWidth,scroll:document.documentElement.scrollWidth,theme:matchMedia('(prefers-color-scheme: dark)').matches,background:getComputedStyle(document.body).backgroundColor,count:document.querySelectorAll('.finding').length})");
+            assert.equal(stats.width,width);assert.equal(stats.theme,scheme==='dark');assert.equal(stats.count,3);
+            if(version==='after'){assert(stats.scroll<=width,JSON.stringify(stats));assert.equal(stats.background,scheme==='dark'?'rgb(15, 23, 32)':'rgb(244, 246, 248)');}
+            const layout=await call('Page.getLayoutMetrics');
+            const image=await call('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:true,clip:{x:0,y:0,width,height:Math.ceil(layout.cssContentSize.height),scale:1}});
+            await fs.writeFile('screenshots/'+version+'-'+width+'-'+scheme+'.png',Buffer.from(image.data,'base64'));
+            console.log(version,width,scheme,JSON.stringify(stats));
+            if(version==='after'){
+              const checked=await evaluate(`(async()=>{const check=()=>document.documentElement.scrollWidth<=innerWidth;document.querySelector('#advanced-filters').open=true;const filters=check();document.querySelector('#advanced-filters').open=false;document.querySelectorAll('.analysis').forEach(d=>d.open=true);const details=check();document.querySelectorAll('.analysis').forEach(d=>d.open=false);document.querySelector('#coverage').open=true;const coverage=check();location.hash='#organizations';await new Promise(r=>setTimeout(r,100));const vendors=check()&&document.querySelectorAll('.vendor').length===29;document.querySelector('.vendor').open=true;const sources=check();location.hash='#methodology';await new Promise(r=>setTimeout(r,100));const methodology=check();return {filters,details,coverage,vendors,sources,methodology}})()`);
+              assert(Object.values(checked).every(Boolean),JSON.stringify(checked));
+              console.log('expanded views checked',JSON.stringify(checked));
+            }
+          }
+          // Print under dark system preference, including all existing approved findings.
+          await call('Emulation.setEmulatedMedia',{media:'print',features:[{name:'prefers-color-scheme',value:'dark'}]});
+          await call('Page.navigate',{url:'http://127.0.0.1:8765/after/site/'});
+          await sleep(800);
+          const pdf=await call('Page.printToPDF',{printBackground:true,preferCSSPageSize:true});
+          await fs.writeFile('screenshots/after-print.pdf',Buffer.from(pdf.data,'base64'));
+          ws.close();
+          JS
+          node /tmp/radar-shot.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editorial-before-after-1280-375
+          path: screenshots/
+          retention-days: 14
