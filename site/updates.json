@@ -1,1 +1,48 @@
-[]
+[
+  {
+    "company": "Shopify Engineering",
+    "segment": "Adjacent Commerce Engineering",
+    "title": "AI-assisted Storefront Renderer rewrite in Rust",
+    "summary": "Shopify reported rewriting the Storefront Renderer from Ruby to Rust in 90 days ahead of Black Friday. According to its engineering article, the Rust renderer handles tens of billions of requests per day, with half CPU usage and half median response time, and up to 3x faster page loading for several large merchants. Reads are unified within a single runtime.",
+    "architecture": "They implemented a closed-loop software factory with a fleet of AI agents continuously verifying and implementing specs to rebuild the Storefront Renderer safely and incrementally, using a local-first spec format for end-to-end request verification.",
+    "owner_value": "Potential business benefits are not established in the verified claims.",
+    "maturity": "unknown",
+    "published_at": "2026-12-08",
+    "source_url": "https://shopify.engineering/rust",
+    "status": "approved",
+    "technology_topics": [
+      "Generative & Agentic AI",
+      "Commerce Architecture"
+    ],
+    "intelligence_type": "engineering"
+  },
+  {
+    "company": "Adobe Target",
+    "segment": "Content Personalization",
+    "title": "AI-assisted experimentation and recommendations management",
+    "summary": "Adobe Target 26.12.2 introduces actionable account priorities, adds activity status and recommendations to AI Insights for eligible manual A/B tests, enhances Recommendations feed diagnostics with connection testing, failure reasons and upload history, and fixes overlapping automated-segment report details.",
+    "architecture": "Implementation details are not documented in the verified claims.",
+    "owner_value": "Potential business benefits are not established in the verified claims.",
+    "maturity": "enhancement",
+    "published_at": "2026-12-11",
+    "source_url": "https://experienceleague.adobe.com/en/docs/release-notes/experience-cloud/current",
+    "status": "approved",
+    "technology_topics": [
+      "Recommendations & Personalization"
+    ],
+    "intelligence_type": "product"
+  },
+  {
+    "company": "Bloomreach",
+    "segment": "Content Personalization",
+    "title": "Exponea Flutter SDK modernization",
+    "summary": "Exponea Flutter SDK raises minimum Flutter and Dart versions to 3.44.0 and 3.12.0, migrates Android to built-in Kotlin for AGP 9, adds iOS Swift Package Manager support with CocoaPods fallback, and stops exposing its Android push receiver to other apps. iOS rich-push extensions using Swift Package Manager must add ExponeaSDK-Notifications at the matching SDK version; apps that disabled Swift Package Manager are exempt.",
+    "architecture": "Implementation details are not documented in the verified claims.",
+    "owner_value": "Qualified interpretation: Potentially improves compatibility with newer Flutter and Android Gradle versions and streamlines iOS package management via Swift Package Manager.",
+    "maturity": "unknown",
+    "published_at": "2026-12-07",
+    "source_url": "https://documentation.bloomreach.com/engagement/docs/flutter-sdk-release-notes",
+    "status": "approved",
+    "intelligence_type": "product"
+  }
+]
