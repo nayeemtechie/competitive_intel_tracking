@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "week_start": "2026-12-14",
+  "week_end": "2026-12-20",
+  "generated_at": "2026-12-23T14:59:21+05:30",
+  "segments": [
+    {
+      "company": "Algolia",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Bloomreach",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": [
+        "https://documentation.bloomreach.com/loomi-connect/changelog/version-012"
+      ]
+    },
+    {
+      "company": "Bloomreach",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": [
+        "https://documentation.bloomreach.com/loomi-connect/changelog/version-012",
+        "https://documentation.bloomreach.com/engagement/docs/ios-sdk-release-notes"
+      ]
+    },
+    {
+      "company": "Constructor",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Coveo",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Google",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Zoovu",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Athos Commerce",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "HawkSearch",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Lucidworks",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Netcore Unbxd",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Rezolve Ai",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Algonomy",
+      "segment": "Search & Discovery",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Algonomy",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Adobe Target",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Insider One",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Mastercard Dynamic Yield",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Optimizely",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Salesforce",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": [
+        "https://www.salesforce.com/news/stories/salesforce-in-claude-ga-announcement/?bc=DB"
+      ]
+    },
+    {
+      "company": "SAP Emarsys / Engagement Cloud",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "CleverTap",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": [
+        "https://docs.clevertap.com/docs/events-changelog"
+      ]
+    },
+    {
+      "company": "Kameleoon",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "MoEngage",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Monetate",
+      "segment": "Content Personalization",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "DoorDash Engineering",
+      "segment": "Retail & Marketplace Engineering",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Walmart Global Tech",
+      "segment": "Retail & Marketplace Engineering",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Target Tech",
+      "segment": "Retail & Marketplace Engineering",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Wayfair Tech",
+      "segment": "Retail & Marketplace Engineering",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Shopify Engineering",
+      "segment": "Adjacent Commerce Engineering",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Uber Engineering",
+      "segment": "Adjacent Commerce Engineering",
+      "status": "partial",
+      "urls": []
+    },
+    {
+      "company": "Airbnb Engineering & Data Science",
+      "segment": "Adjacent Commerce Engineering",
+      "status": "complete",
+      "urls": [
+        "https://airbnb.tech/ai-ml/beyond-the-mlp-sequence-modeling-for-search-filter-ranking/"
+      ]
+    }
+  ]
+}
