@@ -33,25 +33,33 @@ function bars(id, groups, key) {
   }));
 }
 function empty(title, body) {
-  const box = el('div', '', 'empty'), mark = el('span', '◎', 'empty-mark');
-  mark.setAttribute('aria-hidden', 'true');
-  box.append(mark, el('h3',title), el('p',body)); return box;
+  const box = el('div', '', 'empty');
+  box.append(el('h3',title), el('p',body)); return box;
 }
 function finding(x) {
-  const c = el('article','','finding');
+  const card = el('article','','finding');
+  const meta = el('div','','finding-meta');
+  meta.append(el('p',x.company,'company'),el('p',dateLabel(x.published_at),'date'),el('p',x.segment,'segment'));
   const type = x.intelligence_type === 'engineering' ? 'Engineering research' : x.maturity;
-  c.append(el('p',[x.company,x.segment,dateLabel(x.published_at),type].filter(Boolean).join(' · '),'meta'),
-    el('h3',x.title),el('p',x.summary,'summary'));
+  if (type && type !== 'unknown') meta.append(el('p',type,'type'));
+  const content = el('div','','finding-content');
+  content.append(el('h3',x.title),el('p',x.summary,'summary'));
+  const bottom = el('div','','finding-bottom');
+  if(x.technology_topics?.length){
+    const topics=el('div','','topics'); topics.append(...x.technology_topics.map(t=>el('span',t,'topic'))); bottom.append(topics);
+  }
+  bottom.append(link(x.source_url,'View original source ↗')); content.append(bottom);
   const perspectives = el('div','','perspectives');
   for(const [title,value] of [['Product owner perspective',x.owner_value],['Architecture perspective',x.architecture]]) {
     if (!value) continue;
     const p = el('div'); p.append(el('h4',title),el('p',value)); perspectives.append(p);
   }
-  if(perspectives.childElementCount)c.append(perspectives);
-  if(x.technology_topics?.length){
-    const topics=el('div','','topics'); topics.append(...x.technology_topics.map(t=>el('span',t,'topic'))); c.append(topics);
+  if(perspectives.childElementCount){
+    const details=el('details','','analysis');
+    details.append(el('summary','Product & architecture perspectives'),perspectives);
+    content.append(details);
   }
-  c.append(link(x.source_url,'View original source')); return c;
+  card.append(meta,content); return card;
 }
 async function init() {
   const [vendors, updates] = await Promise.all(['vendors.json','updates.json'].map(async path => {
@@ -67,25 +75,62 @@ async function init() {
   options('update-company',vendors.map(x=>x.name)); options('update-segment',summary.groups.map(x=>x.segment));
   options('segment',summary.groups.map(x=>x.segment)); options('update-topic',approved.flatMap(x=>x.technology_topics||[]));
   const fields=['update-query','update-company','update-segment','update-topic','update-from','update-to'];
-  function renderUpdates(){
-    const filtered=IntelligenceFilters.filterUpdates(approved,{query:$(fields[0]).value,company:$(fields[1]).value,
+  const pageSize=8;
+  let page=0, filteredRows=[], printing=false;
+  function renderUpdates(reset=false){
+    if(reset) page=0;
+    filteredRows=IntelligenceFilters.filterUpdates(approved,{query:$(fields[0]).value,company:$(fields[1]).value,
       segment:$(fields[2]).value,topic:$(fields[3]).value,from:$(fields[4]).value,to:$(fields[5]).value});
-    $('update-count').textContent=filtered.length+' of '+approved.length+' approved findings';
+    const pages=Math.max(1,Math.ceil(filteredRows.length/pageSize));
+    page=Math.min(page,pages-1);
+    const start=page*pageSize;
+    const visible=printing?filteredRows:filteredRows.slice(start,start+pageSize);
+    $('update-count').textContent=filteredRows.length+' of '+approved.length+' approved findings';
+    const advanced=fields.slice(3).filter(id=>$(id).value).length;
+    $('advanced-count').textContent=advanced?'('+advanced+' active)':'';
     const message=!approved.length?empty('Awaiting first approved publication','Weekly research is reviewed before it appears here. No unapproved or illustrative findings are shown.'):
       empty('No matching findings','Adjust the filters or clear them to view all published developments.');
-    $('updates').replaceChildren(...(filtered.length?filtered.map(finding):[message]));
+    $('updates').replaceChildren(...(visible.length?visible.map(finding):[message]));
+    $('pagination').hidden=pages<=1;
+    $('page-info').textContent=filteredRows.length?'Showing '+(start+1)+'–'+Math.min(start+pageSize,filteredRows.length)+' of '+filteredRows.length:'';
+    $('prev-page').disabled=page===0;
+    $('next-page').disabled=page>=pages-1;
   }
-  fields.forEach(id=>$(id).addEventListener('input',renderUpdates));
-  $('clear-updates').addEventListener('click',()=>{fields.forEach(id=>$(id).value='');renderUpdates()});
+  fields.forEach(id=>$(id).addEventListener('input',()=>renderUpdates(true)));
+  $('clear-updates').addEventListener('click',()=>{fields.forEach(id=>$(id).value='');renderUpdates(true)});
+  for (const [id,delta] of [['prev-page',-1],['next-page',1]]) {
+    $(id).addEventListener('click',()=>{page+=delta;renderUpdates();$('intelligence').scrollIntoView({block:'start'});});
+  }
+  let printState=[], openAnalysis=[];
+  window.addEventListener('beforeprint',()=>{
+    if(printing) return;
+    printing=true;
+    printState=[...document.querySelectorAll('details[open]')].filter(d=>!d.classList.contains('analysis'));
+    openAnalysis=[...document.querySelectorAll('.analysis')].map(d=>d.open);
+    renderUpdates();
+    document.querySelectorAll('.analysis,.coverage,.vendor').forEach(d=>d.open=true);
+  });
+  window.addEventListener('afterprint',()=>{
+    if(!printing) return;
+    printing=false;
+    document.querySelectorAll('.analysis,.coverage,.vendor').forEach(d=>d.open=false);
+    renderUpdates();
+    printState.filter(d=>d.isConnected).forEach(d=>d.open=true);
+    document.querySelectorAll('.analysis').forEach((d,i)=>d.open=!!openAnalysis[i]);
+  });
   function renderVendors(){
     const q=$('query').value.trim().toLowerCase(), seg=$('segment').value;
     const data=vendors.filter(v=>v.name.toLowerCase().includes(q)&&(!seg||v.segments.includes(seg)));
     $('count').textContent=data.length+' of '+vendors.length+' organizations';
     $('vendors').replaceChildren(...(data.length?data.map(v=>{
-      const c=el('article','','vendor');
-      c.append(el('h3',v.name),el('p',v.segments.join(' · '),'category'));
+      const c=el('details','','vendor');
+      const sources=v.sources.filter(s=>!seg||s.segment===seg);
+      const heading=el('summary');
+      heading.append(el('span',v.name,'vendor-name'),el('span',v.segments.join(' · '),'category'),
+        el('span',sources.length+(sources.length===1?' source':' sources'),'source-count'));
+      c.append(heading);
       const list=el('ul');
-      for(const s of v.sources.filter(s=>!seg||s.segment===seg)) {
+      for(const s of sources) {
         const li=el('li'); let label='Registered source';
         try{label=new URL(s.url).hostname}catch{}
         li.append(link(s.url,label),el('span',s.segment));list.append(li);
@@ -97,11 +142,15 @@ async function init() {
   renderUpdates();renderVendors();
 }
 function highlightNav() {
-  const target=location.hash||'#overview';
+  const hash=location.hash;
+  const target=['#organizations','#methodology'].includes(hash)?hash:'#overview';
+  for(const view of document.querySelectorAll('.view')) view.hidden='#'+view.id!==target;
   for(const a of document.querySelectorAll('.nav-link')) {
     if(a.getAttribute('href')===target)a.setAttribute('aria-current','location');
     else a.removeAttribute('aria-current');
   }
+  if(hash==='#intelligence') $('intelligence').scrollIntoView({block:'start'});
+  else window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',highlightNav);
 highlightNav();

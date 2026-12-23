@@ -9,62 +9,71 @@
 </head>
 <body>
 <a class="skip" href="#overview">Skip to dashboard</a>
-<aside class="sidebar">
-  <a href="#overview" class="brand"><span class="brand-mark" aria-hidden="true">◎</span><span>Commerce<span class="brand-sub">Intelligence Radar</span></span></a>
-  <nav aria-label="Dashboard navigation">
-    <a href="#overview" class="nav-link">Overview</a>
-    <a href="#intelligence" class="nav-link">Intelligence brief</a>
-    <a href="#organizations" class="nav-link">Organizations</a>
-    <a href="#methodology" class="nav-link">Methodology</a>
-  </nav>
-  <div class="side-bottom"><span class="dot"></span> Weekly monitoring<br><span>Independent research</span></div>
-</aside>
-<div class="workspace">
-<header class="topbar"><span>Market intelligence <span class="slash">/</span> Commerce technology</span><button id="print" type="button">Print / Save PDF</button></header>
-<main id="overview">
-  <section class="intro"><div><p class="eyebrow">EXECUTIVE OVERVIEW</p><h1>Commerce intelligence</h1><p>Track product developments and engineering innovations shaping search, discovery and personalization.</p></div><div class="period"><span>Latest approved publication</span><strong id="latest">Loading…</strong></div></section>
+<header class="site-header">
+  <div class="header-inner">
+    <a href="#overview" class="brand"><span class="brand-mark" aria-hidden="true"><span></span></span><span>Commerce<span class="brand-sub">Intelligence Radar</span></span></a>
+    <nav aria-label="Dashboard navigation">
+      <a href="#overview" class="nav-link">Intelligence brief</a>
+      <a href="#organizations" class="nav-link">Watchlist</a>
+      <a href="#methodology" class="nav-link">Methodology</a>
+    </nav>
+    <button id="print" class="print-button" type="button">Print / Save PDF</button>
+  </div>
+</header>
+<main id="main">
   <p class="error" id="load-error" role="alert" hidden></p>
-  <section class="metrics" aria-label="Market intelligence summary">
-    <article class="metric"><span>Organizations tracked</span><strong id="org-total">—</strong><small>Registered watchlist</small></article>
-    <article class="metric"><span>Intelligence segments</span><strong id="segment-total">—</strong><small>Market & engineering domains</small></article>
-    <article class="metric"><span>Approved developments</span><strong id="finding-total">—</strong><small>Published findings, all time</small></article>
-    <article class="metric"><span>Active organizations</span><strong id="active-total">—</strong><small>With approved findings</small></article>
-  </section>
-  <section class="overview-grid" aria-label="Coverage and activity">
-    <article class="panel"><div class="panel-heading"><div><h2>Monitoring footprint</h2><p>Registered organizations by segment</p></div></div><div id="footprint" class="bars"></div><p class="footnote">Organizations can appear in more than one segment. Counts describe the watchlist, not successful source checks.</p></article>
-    <article class="panel"><div class="panel-heading"><div><h2>Published activity</h2><p>Approved developments by segment</p></div></div><div id="activity" class="bars"></div><p class="footnote" id="activity-note">Loading publication data…</p></article>
-  </section>
-  <section id="intelligence" class="section">
-    <div class="section-heading"><div><h2>Intelligence brief</h2><p>Evidence-backed developments and their product and architecture implications.</p></div><span class="pill">Human-approved only</span></div>
-    <div class="panel filter-panel">
-      <div class="filters" aria-label="Intelligence filters">
-        <label class="search-field">Search<input id="update-query" placeholder="Search intelligence"></label>
-        <label>Organization<select id="update-company"><option value="">All organizations</option></select></label>
-        <label>Segment<select id="update-segment"><option value="">All segments</option></select></label>
-        <label>Technology<select id="update-topic"><option value="">All technologies</option></select></label>
-        <label>From<input type="date" id="update-from"></label>
-        <label>To<input type="date" id="update-to"></label>
+  <div id="overview" class="view">
+    <section class="intro"><div><p class="eyebrow">Executive briefing</p><h1>Commerce intelligence</h1><p>Product and engineering developments shaping search, discovery and personalization.</p></div><div class="period"><span>Latest approved source date</span><strong id="latest">Loading…</strong></div></section>
+    <section class="metrics" aria-label="Market intelligence summary">
+      <article class="metric primary"><span>Approved developments</span><strong id="finding-total">—</strong><small>All published history</small></article>
+      <article class="metric"><span>Organizations with findings</span><strong id="active-total">—</strong><small>In published history</small></article>
+      <article class="metric"><span>Organizations tracked</span><strong id="org-total">—</strong><small>Registered watchlist</small></article>
+      <article class="metric"><span>Intelligence segments</span><strong id="segment-total">—</strong><small>Market &amp; engineering</small></article>
+    </section>
+    <section id="intelligence" class="section">
+      <div class="section-heading"><div><h2>Intelligence brief</h2><p>Evidence-backed updates, newest first.</p></div><span class="pill"><span aria-hidden="true">✓</span> Human-approved only</span></div>
+      <div class="filter-panel">
+        <div class="filters" aria-label="Intelligence filters">
+          <label class="search-field">Search<input id="update-query" type="search" placeholder="Search developments"></label>
+          <label>Organization<select id="update-company"><option value="">All organizations</option></select></label>
+          <label>Segment<select id="update-segment"><option value="">All segments</option></select></label>
+        </div>
+        <details class="advanced" id="advanced-filters"><summary>More filters <span id="advanced-count"></span></summary>
+          <div class="filters extra-filters">
+            <label>Technology<select id="update-topic"><option value="">All technologies</option></select></label>
+            <label>From<input type="date" id="update-from"></label>
+            <label>To<input type="date" id="update-to"></label>
+          </div>
+        </details>
+        <div class="filter-footer"><span id="update-count" aria-live="polite">Loading findings…</span><button id="clear-updates" type="button" class="text-button">Clear filters</button></div>
       </div>
-      <div class="filter-footer"><span id="update-count" aria-live="polite">Loading findings…</span><button id="clear-updates" type="button" class="text-button">Clear filters</button></div>
-    </div>
-    <div id="updates" class="findings" aria-live="polite"></div>
-  </section>
-  <section id="organizations" class="section">
-    <div class="section-heading"><div><h2>Organization watchlist</h2><p>Explore the registered vendors, engineering teams and official sources.</p></div></div>
-    <div class="panel directory">
-      <div class="directory-controls"><label>Search organizations<input id="query" placeholder="Organization name"></label><label>Segment<select id="segment"><option value="">All segments</option></select></label></div>
+      <div id="updates" class="findings" aria-live="polite"></div>
+      <div class="pagination" id="pagination" hidden><span id="page-info" aria-live="polite"></span><div><button id="prev-page" type="button">Previous</button><button id="next-page" type="button">Next</button></div></div>
+    </section>
+    <details class="coverage" id="coverage">
+      <summary><span>Coverage by segment</span><span class="subtle">Watchlist &amp; publication activity</span></summary>
+      <div class="overview-grid">
+        <article class="panel"><div class="panel-heading"><h3>Monitoring footprint</h3><p>Registered organizations by segment</p></div><div id="footprint" class="bars"></div><p class="footnote">Organizations can appear in multiple segments. Counts describe the watchlist, not successful source checks.</p></article>
+        <article class="panel"><div class="panel-heading"><h3>Published activity</h3><p>Approved developments by segment</p></div><div id="activity" class="bars"></div><p class="footnote" id="activity-note">Loading publication data…</p></article>
+      </div>
+    </details>
+  </div>
+  <section id="organizations" class="view" hidden>
+    <div class="intro"><div><p class="eyebrow">Research coverage</p><h1>Organization watchlist</h1><p>Explore the registered vendors, engineering teams and official sources.</p></div></div>
+    <div class="directory">
+      <div class="directory-controls"><label>Search organizations<input id="query" type="search" placeholder="Organization name"></label><label>Segment<select id="segment"><option value="">All segments</option></select></label></div>
       <p id="count" class="result-count" aria-live="polite"></p><div id="vendors" class="vendor-grid"></div>
     </div>
   </section>
-  <section id="methodology" class="section"><div class="section-heading"><div><h2>Editorial methodology</h2><p>How developments qualify for publication.</p></div></div>
+  <section id="methodology" class="view" hidden>
+    <div class="intro"><div><p class="eyebrow">Editorial standards</p><h1>Research methodology</h1><p>How developments qualify for publication.</p></div></div>
     <div class="method-grid">
-      <article class="panel"><h3>Official sources</h3><p>Prioritize release notes, developer documentation and engineering publications.</p></article>
-      <article class="panel"><h3>Evidence verification</h3><p>Separate verified product behavior from architectural hypotheses; retain source links.</p></article>
-      <article class="panel"><h3>Independent review</h3><p>Findings undergo qualification and independent review before human approval for publication.</p></article>
+      <article class="panel"><h2>Official sources</h2><p>Prioritize release notes, developer documentation and engineering publications.</p></article>
+      <article class="panel"><h2>Evidence verification</h2><p>Separate verified product behavior from architectural hypotheses; retain source links.</p></article>
+      <article class="panel"><h2>Independent review</h2><p>Findings undergo qualification and independent review before human approval for publication.</p></article>
     </div>
   </section>
   <footer><span>Developed by <a href="https://www.linkedin.com/in/nayeemuddinm/" target="_blank" rel="noopener noreferrer">Nayeem</a></span><span>Independent research · Human-reviewed publication</span></footer>
 </main>
-</div>
 </body>
 </html>
