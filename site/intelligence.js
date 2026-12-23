@@ -18,7 +18,23 @@
       (!query || [x.title,x.company,x.summary,...(x.technology_topics || [])].join(" ").toLowerCase().includes(query))
     ).sort((a,b) => b.published_at.localeCompare(a.published_at) || a.title.localeCompare(b.title));
   }
-  const api = {approvedUpdates, filterUpdates};
+  function summarize(vendors, rows) {
+    const approved = filterUpdates(rows);
+    const segments = [...new Set(vendors.flatMap(v => v.segments))];
+    return {
+      organizations: new Set(vendors.map(v => v.name)).size,
+      segments: segments.length,
+      findings: approved.length,
+      active: new Set(approved.map(x => x.company)).size,
+      latest: approved[0]?.published_at || null,
+      groups: segments.map(segment => ({
+        segment,
+        organizations: new Set(vendors.filter(v => v.segments.includes(segment)).map(v => v.name)).size,
+        findings: approved.filter(x => x.segment === segment).length
+      }))
+    };
+  }
+  const api = {approvedUpdates, filterUpdates, summarize, sourceAllowed};
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.IntelligenceFilters = api;
 })(typeof globalThis === "object" ? globalThis : this);

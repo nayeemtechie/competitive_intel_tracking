@@ -17,3 +17,21 @@ test("all approved history remains accessible newest first",()=>{
   assert.deepEqual(filterUpdates([...rows].reverse()).map(r=>r.published_at),["2026-12-27","2026-12-20"]);
   assert.deepEqual(filterUpdates([],{}),[]);
 });
+test("executive metrics count only approved rows and preserve overlapping segments",()=>{
+  const {summarize}=require("../site/intelligence.js");
+  const vendors=[{name:"A",segments:["Search & Discovery","Content Personalization"]},{name:"B",segments:["Content Personalization"]}];
+  const stats=summarize(vendors,rows);
+  assert.deepEqual(stats,{organizations:2,segments:2,findings:2,active:2,latest:"2026-12-27",groups:[
+    {segment:"Search & Discovery",organizations:1,findings:1},
+    {segment:"Content Personalization",organizations:2,findings:1}
+  ]});
+  assert.equal(summarize(vendors,[]).latest,null);
+  assert.equal(summarize(vendors,[]).findings,0);
+  assert.equal(summarize(vendors,[]).active,0);
+});
+test("real watchlist has 29 organizations, 31 segment memberships, four segments",()=>{
+  const {summarize}=require("../site/intelligence.js");
+  const stats=summarize(require("../site/vendors.json"),[]);
+  assert.equal(stats.organizations,29);assert.equal(stats.segments,4);
+  assert.equal(stats.groups.reduce((n,x)=>n+x.organizations,0),31);
+});
