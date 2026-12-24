@@ -35,3 +35,6 @@ test("real watchlist has 29 organizations, 31 segment memberships, four segments
   assert.equal(stats.organizations,29);assert.equal(stats.segments,4);
   assert.equal(stats.groups.reduce((n,x)=>n+x.organizations,0),31);
 });
+test("retracted records never reach the public view",()=>{
+  assert.deepEqual(approvedUpdates([{...rows[0],status:"retracted"}]),[]);
+});

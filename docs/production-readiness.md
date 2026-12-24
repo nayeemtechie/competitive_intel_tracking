@@ -5,7 +5,7 @@ Scope freeze: maintain all 29 organizations, existing provider choices, independ
 ## Phase 9.3 — acceptance
 
 `config/production_acceptance.json` records the initial proposed thresholds:
-- 29 distinct expected organizations and at least one accessible source per organization;
+- every organization in `site/vendors.json` attempted exactly once (currently 29) and at least one accessible source per organization;
 - >= 90% source-attempt accessibility, with every outcome accounted for;
 - zero unresolved extraction and qualification counters, structural evidence traceability for each qualified finding, no duplicates of development IDs;
 - no exhausted/blocked provider requests or estimated token, cost or per-vendor call overruns;
@@ -52,6 +52,14 @@ Only set workflow-result to success after checking GitHub. For a genuine failure
 ## Phase 9.5 — public site and publication
 
 CI tests filter behavior (status, organization, segment, technology, keyword and inclusive date window) without external requests. Publish only a full pipeline digest with explicit digest and item approvals, validated claim-span links and both qualification decisions. Publication export strips private claim/diagnostic fields and requires a separate PR. Existing public updates.json was empty at the start of this phase; **do not manufacture example updates**.
+
+Each public record carries a stable `id`. Re-exporting a reviewed digest with a corrected title or summary updates that record in place. Leaving an item out of a digest does not remove it. To withdraw one, use its ID from `site/updates.json`:
+
+```sh
+python -m intel.publish --retract ID --reason "Why it was withdrawn" --confirm-reviewed
+```
+
+The reason is public. A retraction removes the title, summary and perspectives, leaves a minimal tombstone and blocks that ID from being republished. The text remains in Git history. Weekly archives are rebuilt from `site/updates.json` on every export. Undocumented architecture and business value are omitted instead of being published as placeholder text.
 
 Before release, use a human-approved publication PR to verify historical records, duplicate handling, working official-source links, filters and mobile usability on the Netlify preview. Test that draft/held/diagnostic data never appears in public JSON or UI. Do not infer browser or deployment verification from unit tests.
 
