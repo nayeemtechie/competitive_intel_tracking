@@ -25,6 +25,7 @@ function bars(id, groups, key) {
   const max = Math.max(1, ...groups.map(x => x[key]));
   $(id).replaceChildren(...groups.map(x => {
     const row = el('div', '', 'bar-row');
+    row.dataset.segment = x.segment;
     const head = el('div', '', 'bar-head');
     head.append(el('span', x.segment), el('strong', String(x[key])));
     const track = el('div', '', 'bar-track'), fill = el('div', '', 'bar-fill');
@@ -38,6 +39,7 @@ function empty(title, body) {
 }
 function finding(x) {
   const card = el('article','','finding');
+  card.dataset.segment = x.segment;
   const meta = el('div','','finding-meta');
   meta.append(el('p',x.company,'company'),el('p',dateLabel(x.published_at),'date'),el('p',x.segment,'segment'));
   const type = x.intelligence_type === 'engineering' ? 'Engineering research' : x.maturity;
@@ -52,7 +54,7 @@ function finding(x) {
   const perspectives = el('div','','perspectives');
   for(const [title,value] of [['Product owner perspective',x.owner_value],['Architecture perspective',x.architecture]]) {
     if (!value) continue;
-    const p = el('div'); p.append(el('h4',title),el('p',value)); perspectives.append(p);
+    const p = el('div', '', title === 'Product owner perspective' ? 'product-perspective' : 'architecture-perspective'); p.append(el('h4',title),el('p',value)); perspectives.append(p);
   }
   if(perspectives.childElementCount){
     const details=el('details','','analysis');
@@ -124,6 +126,7 @@ async function init() {
     $('count').textContent=data.length+' of '+vendors.length+' organizations';
     $('vendors').replaceChildren(...(data.length?data.map(v=>{
       const c=el('details','','vendor');
+      if (v.segments.length === 1) c.dataset.segment = v.segments[0];
       const sources=v.sources.filter(s=>!seg||s.segment===seg);
       const heading=el('summary');
       heading.append(el('span',v.name,'vendor-name'),el('span',v.segments.join(' · '),'category'),
@@ -131,7 +134,7 @@ async function init() {
       c.append(heading);
       const list=el('ul');
       for(const s of sources) {
-        const li=el('li'); let label='Registered source';
+        const li=el('li'); li.dataset.segment = s.segment; let label='Registered source';
         try{label=new URL(s.url).hostname}catch{}
         li.append(link(s.url,label),el('span',s.segment));list.append(li);
       }
