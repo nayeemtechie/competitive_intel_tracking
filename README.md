@@ -42,11 +42,12 @@ The existing GitHub Actions weekly workflow runs Mondays at 02:30 UTC (08:00 IST
 - [Production readiness, review and release checklist](docs/production-readiness.md)
 - [Source reliability](docs/phase-9.2.1-source-reliability.md)
 - [Incremental discovery](docs/phase-9.2.2-incremental-discovery.md)
+- [Private retail tech brief](docs/private-brief.md)
 
 Generated weekly artifacts include the digest, source health, evidence and qualification audit, provider usage and production-readiness checks. Treat diagnostic artifacts as non-public and restrict access at the repository level.
 
 ## Editorial publication
 
-Review original sources and the private evidence/qualification audit, explicitly approve the full digest and each selected finding, and use `python -m intel.publish reviewed.json --confirm-reviewed`. This exports an allowlisted public record, not private evidence or diagnostics. Inspect the diff and open a separate publication PR; never automatically publish a draft. The export does not automatically approve, commit, merge, or deploy.
+Review original sources and the private evidence/qualification audit, explicitly approve the full digest and each selected finding, and use `python -m intel.publish reviewed.json --confirm-reviewed`. This exports an allowlisted public record, not private evidence or diagnostics. Inspect the diff and open a separate publication PR; never automatically publish a draft. The export does not automatically approve, commit, merge, or deploy. Re-exporting corrects a record in place; `--retract ID --reason TEXT` withdraws one (see [production readiness](docs/production-readiness.md)).
 
 The public interface supports organization, category, technology, keyword and date filters. No client-side API credentials.
