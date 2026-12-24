@@ -33,7 +33,7 @@ python -m intel.build_site
 python -m http.server 8000 --directory dist
 ```
 
-Open http://localhost:8000 for the public site preview. Netlify runs the same build and serves `dist/`, which contains only files made from `site/`: the brief, a permanent page per development, the weekly archive and `feed.xml`. The site may be empty until a human-approved publication PR is merged.
+Open http://localhost:8000 for the public site preview. Netlify runs the same build and serves `dist/`, which contains only files made from `site/`. Stories come from two places: weekly editions in `site/editions/` (all of retail tech, see [weekly edition](docs/weekly-edition.md)) and evidence-checked developments in `site/updates.json`. The site may be empty until a human-approved publication PR is merged.
 
 ## Operations
 
@@ -44,6 +44,7 @@ The existing GitHub Actions weekly workflow runs Mondays at 02:30 UTC (08:00 IST
 - [Source reliability](docs/phase-9.2.1-source-reliability.md)
 - [Incremental discovery](docs/phase-9.2.2-incremental-discovery.md)
 - [Private retail tech brief](docs/private-brief.md)
+- [Weekly edition: ChatGPT prompt and format](docs/weekly-edition.md)
 
 Generated weekly artifacts include the digest, source health, evidence and qualification audit, provider usage and production-readiness checks. Treat diagnostic artifacts as non-public and restrict access at the repository level.
 

@@ -1,0 +1,95 @@
+{
+  "week_start": "2026-12-21",
+  "week_end": "2026-12-27",
+  "trends": [
+    {
+      "title": "Retailers are choosing which AI agents to let in",
+      "take": "Amazon shares recommendations with one assistant and keeps the checkout. Adobe sells tools to recognise agents, and Stripe is testing how to pay them. The contest has moved from whether agents will shop to who sets the terms.",
+      "stories": [
+        "amazon-lets-instinct-recommend-products",
+        "adobe-commerce-business-agent",
+        "stripe-tests-referral-fees-for-ai-agents",
+        "shopify-spend-limits-openai-dots"
+      ]
+    },
+    {
+      "title": "Store technology is leaving the pilot stage",
+      "take": "Shelf robots and camera software are spreading from a few test stores to whole chains. The systems that spread fit existing stores and give staff a clear next task.",
+      "stories": [
+        "bristol-farms-shelf-robots-chainwide",
+        "carrefour-israel-ai-video-80-stores"
+      ]
+    },
+    {
+      "title": "Delivery drones are being bought, not built",
+      "take": "Amazon and Tesco are both turning to specialist drone companies. For most retailers, drones may arrive as a service to plug in rather than a fleet to run.",
+      "stories": [
+        "amazon-zipline-drone-delivery-2027",
+        "tesco-wing-drone-trial-chorley"
+      ]
+    }
+  ],
+  "stories": [
+    {
+      "slug": "amazon-lets-instinct-recommend-products",
+      "beat": "AI shopping",
+      "organization": "Amazon",
+      "headline": "Amazon lets an outside AI assistant recommend its products",
+      "summary": "US users of Instinct, a personal AI assistant, can now get Amazon suggestions in iMessage and RCS chats without linking an account. To buy, they follow a link into Alexa for Shopping on Amazon's own app or site.",
+      "why_it_matters": "Amazon blocked Meta's Muse agent in September, so this is a chosen partner, not an open door. It shows the line a large retailer may draw: share product discovery, keep the checkout.",
+      "published_at": "2026-12-21",
+      "source_name": "Amazon",
+      "source_url": "https://www.aboutamazon.com/news/retail/amazon-instinct-alexa-for-shopping",
+      "source_type": "official",
+      "lead": true
+    },
+    {
+      "slug": "shopify-shell-ai-agents-build-merchant-software",
+      "beat": "Commerce platforms",
+      "organization": "Shopify",
+      "headline": "Shopify's Shell uses AI agents to build software for merchants",
+      "summary": "Shell is an experimental app for Mac and web that builds custom business tools on a merchant's store. Changes stay as drafts until the merchant approves them, and it is included in every Shopify plan.",
+      "why_it_matters": "Small custom tools are the bread and butter of many app developers and agencies. If merchants can build their own, app vendors will need to offer something harder to copy, such as data, scale or expertise.",
+      "published_at": "2026-12-21",
+      "source_name": "Retail Around The World",
+      "source_url": "https://retailslop.substack.com/p/retail-around-the-world-23-december-64a",
+      "source_type": "press"
+    },
+    {
+      "slug": "vitamin-shoppe-picks-robust-ai-warehouse-robots",
+      "beat": "Fulfilment",
+      "organization": "The Vitamin Shoppe",
+      "headline": "The Vitamin Shoppe picks one robot fleet for stores and online orders",
+      "summary": "The US retailer chose Robust.AI's Carter robots for its Arizona distribution centre. The same fleet will support online picking and store replenishment. Fleet size, cost and timing were not disclosed.",
+      "why_it_matters": "Sharing robots between channels lets capacity follow demand. There are no results yet, so the number to watch is picking productivity after the first peak season.",
+      "published_at": "2026-12-22",
+      "source_name": "Robotics & Automation News",
+      "source_url": "https://roboticsandautomationnews.com/2026/12/23/the-vitamin-shoppe-selects-robust-ai-robots-for-warehouse-automation/109317/",
+      "source_type": "press"
+    },
+    {
+      "slug": "doj-second-request-doordash-instacart",
+      "beat": "Deals & policy",
+      "organization": "DoorDash",
+      "headline": "US regulators ask for more detail on DoorDash's Instacart deal",
+      "summary": "The Department of Justice has made a second request for information on the $17 billion acquisition, which extends the antitrust review. DoorDash still expects to close in late 2027 or the first half of 2028.",
+      "why_it_matters": "Many grocers rely on both companies for delivery and advertising. A long review gives them time to check how dependent they are on a single combined supplier.",
+      "published_at": "2026-12-22",
+      "source_name": "Mass Market Retailers",
+      "source_url": "https://massmarketretailers.com/doj-expands-review-of-doordashs-instacart-acquisition/",
+      "source_type": "press"
+    },
+    {
+      "slug": "digital-signage-platforms-compromised",
+      "beat": "Security",
+      "organization": "Digital signage",
+      "headline": "Attackers hit several digital signage platforms at once",
+      "summary": "A coordinated campaign reportedly compromised at least six platforms, including Yodeck, Novisign and Rockbot. Screenly said it was targeted too, but detected the attempts and revoked access tokens.",
+      "why_it_matters": "In-store screens are now an advertising channel and a public-facing risk. Retailers should ask signage suppliers how access tokens are stored and how quickly they can be revoked.",
+      "published_at": "2026-12-23",
+      "source_name": "Retail Around The World",
+      "source_url": "https://retailslop.substack.com/p/retail-around-the-world-23-december-64a",
+      "source_type": "press"
+    }
+  ]
+}

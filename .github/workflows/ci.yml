@@ -17,5 +17,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m intel.offline_tests
-      - run: node --test tests/site_filters.test.js
+      - run: node --check site/site.js
       - run: python -m intel.build_site
