@@ -199,6 +199,10 @@ def review_claims(claims,record,spans,config,ask,review_events=None):
     return [c for k,c in aliases.items() if resolved.get(k,(False,None))[0]],final_issues
 
 
+# Shared with publish.py, which omits these placeholders from public records.
+NO_ARCHITECTURE="Implementation details are not documented in the verified claims."
+NO_OWNER_VALUE="Potential business benefits are not established in the verified claims."
+
 def synthesize(record,claims,spans):
     product=[c for c in claims if c["kind"]=="product"]
     changes=[c for c in claims if c["kind"]=="change"]
@@ -213,8 +217,8 @@ def synthesize(record,claims,spans):
                   if maturity_supported(status,c["text"]) and maturity_supported(status," ".join(spans[x]["text"] for x in c["span_ids"]))]
         if eligible: maturity=status;maturity_claims=eligible;break
     return {"title":product[0]["text"],"summary":join(changes+capability),
-            "architecture":join(architecture) or "Implementation details are not documented in the verified claims.",
-            "owner_value":("Qualified interpretation: "+join(potential)) if potential else "Potential business benefits are not established in the verified claims.",
+            "architecture":join(architecture) or NO_ARCHITECTURE,
+            "owner_value":("Qualified interpretation: "+join(potential)) if potential else NO_OWNER_VALUE,
             "maturity":maturity,"published_at":record["published_at"],"source_url":record["source_url"],"evidence_id":record["evidence_id"],
             "date_quote":record["date_quote"],"date_origin":record["date_origin"],"evidence_quote":spans[changes[0]["span_ids"][0]]["text"][:500],
             "status":"draft","verification":"model_reviewed_requires_human_review","pipeline":"evidence_first",

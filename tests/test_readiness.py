@@ -51,6 +51,16 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(r["status"],"not_ready")
         self.assertEqual(r["checks"]["provider_budget"]["status"],"fail")
         self.assertEqual(r["checks"]["per_organization_access"]["status"],"fail")
+    def test_organization_scope_follows_the_registry(self):
+        def scope(attempted,vendors):
+            d=fixture();d["companies_attempted"]=attempted
+            return assess(d,vendors,POLICY)["checks"]["organization_scope"]["status"]
+        names=[v["name"] for v in VENDORS]
+        grown=VENDORS+[{**VENDORS[0],"name":"New vendor"}]
+        self.assertEqual(scope(names+["New vendor"],grown),"pass")
+        self.assertEqual(scope(names,grown),"fail")
+        self.assertEqual(scope(names+names[:1],VENDORS),"fail")
+        self.assertEqual(scope([],[]),"fail")
     def test_diagnostic_run_cannot_pass(self):
         d=fixture();d["pipeline_stage"]="reviewed-extraction"
         r=assess(d,VENDORS,POLICY,annotations(),{**PROV,"event":"workflow_dispatch"})

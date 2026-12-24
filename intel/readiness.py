@@ -66,7 +66,7 @@ def assess(digest, vendors, policy, review=None, provenance=None):
     check("artifact_available", True, "Full digest file supplied")
     stage = digest.get("pipeline_stage")
     attempted = digest.get("companies_attempted", [])
-    check("organization_scope", len(attempted)==len(expected)==29 and set(attempted)==expected,
+    check("organization_scope", bool(expected) and len(attempted)==len(expected) and set(attempted)==expected,
           {"attempted":len(set(attempted)), "expected":len(expected), "missing":sorted(expected-set(attempted))})
     try:
         start, end = date.fromisoformat(digest["week_start"]), date.fromisoformat(digest["week_end"])
