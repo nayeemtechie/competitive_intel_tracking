@@ -29,10 +29,11 @@ Python 3.12 and Node.js (for pure website filter tests). No provider keys or liv
 ```sh
 python -m intel.offline_tests
 node --test tests/site_filters.test.js
-python -m http.server 8000 --directory site
+python -m intel.build_site
+python -m http.server 8000 --directory dist
 ```
 
-Open http://localhost:8000 for the public site preview. Netlify serves only the `site/` directory. The site may be empty until a human-approved publication PR is merged.
+Open http://localhost:8000 for the public site preview. Netlify runs the same build and serves `dist/`, which contains only files made from `site/`: the brief, a permanent page per development, the weekly archive and `feed.xml`. The site may be empty until a human-approved publication PR is merged.
 
 ## Operations
 
@@ -47,6 +48,16 @@ The existing GitHub Actions weekly workflow runs Mondays at 02:30 UTC (08:00 IST
 Generated weekly artifacts include the digest, source health, evidence and qualification audit, provider usage and production-readiness checks. Treat diagnostic artifacts as non-public and restrict access at the repository level.
 
 ## Editorial publication
+
+Unzip the `weekly-digest` artifact, then:
+
+```sh
+python -m intel.review prepare DIGEST_DIR
+# edit private_data/review-<week>.json: publish or skip, title, why it matters, priority
+python -m intel.review apply DIGEST_DIR private_data/review-<week>.json --confirm-reviewed
+```
+
+The sheet also lists held items and vendors whose sources could not be read, so silence is not mistaken for a quiet week.
 
 Review original sources and the private evidence/qualification audit, explicitly approve the full digest and each selected finding, and use `python -m intel.publish reviewed.json --confirm-reviewed`. This exports an allowlisted public record, not private evidence or diagnostics. Inspect the diff and open a separate publication PR; never automatically publish a draft. The export does not automatically approve, commit, merge, or deploy. Re-exporting corrects a record in place; `--retract ID --reason TEXT` withdraws one (see [production readiness](docs/production-readiness.md)).
 

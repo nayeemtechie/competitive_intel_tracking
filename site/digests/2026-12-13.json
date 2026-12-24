@@ -17,7 +17,10 @@
         "Generative & Agentic AI",
         "Commerce Architecture"
       ],
-      "intelligence_type": "engineering"
+      "intelligence_type": "engineering",
+      "priority": "lead",
+      "why_it_matters": "Large platform rewrites usually take years and often stall. Shopify's account suggests AI agents can shorten them when there is a precise spec and an automatic way to check each request against the old system. The verification setup is the part worth copying, more than the choice of Rust.",
+      "slug": "shopify-engineering-ai-assisted-storefront-renderer-rewrite-in-rust"
     },
     {
       "id": "legacy-2cdbcb36826dfddb3180cc83",
@@ -32,7 +35,10 @@
       "technology_topics": [
         "Recommendations & Personalization"
       ],
-      "intelligence_type": "product"
+      "intelligence_type": "product",
+      "priority": "notable",
+      "why_it_matters": "Broken product feeds are a common, hard-to-see cause of poor recommendations. Showing teams the failure reason and upload history lets them fix problems without a support ticket. Buyers can reasonably ask every recommendations vendor for the same.",
+      "slug": "adobe-target-ai-assisted-experimentation-and-recommendations-management"
     },
     {
       "id": "legacy-427515a869fbd67c1e128555",
@@ -45,7 +51,10 @@
       "published_at": "2026-12-07",
       "source_url": "https://documentation.bloomreach.com/engagement/docs/flutter-sdk-release-notes",
       "status": "approved",
-      "intelligence_type": "product"
+      "intelligence_type": "product",
+      "priority": "brief",
+      "why_it_matters": "This is mainly a maintenance release. Teams using Bloomreach in Flutter apps should plan the Flutter 3.44 upgrade before they take it.",
+      "slug": "bloomreach-exponea-flutter-sdk-modernization"
     }
   ]
 }

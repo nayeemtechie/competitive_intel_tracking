@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Evidence-led competitive intelligence across commerce search, personalization and engineering.">
-<title>Commerce Intelligence Radar</title>
-<link rel="stylesheet" href="dashboard.css">
-<script src="intelligence.js" defer></script><script src="dashboard.js" defer></script>
+<!-- meta --><title>Commerce Intelligence Radar</title><!-- /meta -->
+<link rel="alternate" type="application/rss+xml" title="Commerce Intelligence Radar" href="/feed.xml">
+<link rel="stylesheet" href="/dashboard.css">
+<script src="/intelligence.js" defer></script><script src="/dashboard.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#overview">Skip to dashboard</a>
@@ -14,6 +14,7 @@
     <a href="#overview" class="brand"><span class="brand-mark" aria-hidden="true"><span></span></span><span>Commerce<span class="brand-sub">Intelligence Radar</span></span></a>
     <nav aria-label="Dashboard navigation">
       <a href="#overview" class="nav-link">Intelligence brief</a>
+      <a href="/weeks/" class="nav-link">Archive</a>
       <a href="#organizations" class="nav-link">Watchlist</a>
       <a href="#methodology" class="nav-link">Methodology</a>
     </nav>
@@ -23,15 +24,9 @@
 <main id="main">
   <p class="error" id="load-error" role="alert" hidden></p>
   <div id="overview" class="view">
-    <section class="intro"><div><p class="eyebrow">Executive briefing</p><h1>Commerce intelligence</h1><p>Product and engineering developments shaping search, discovery and personalization.</p></div><div class="period"><span>Latest approved source date</span><strong id="latest">Loading…</strong></div></section>
-    <section class="metrics" aria-label="Market intelligence summary">
-      <article class="metric primary"><span>Approved developments</span><strong id="finding-total">—</strong><small>All published history</small></article>
-      <article class="metric"><span>Organizations with findings</span><strong id="active-total">—</strong><small>In published history</small></article>
-      <article class="metric"><span>Organizations tracked</span><strong id="org-total">—</strong><small>Registered watchlist</small></article>
-      <article class="metric"><span>Intelligence segments</span><strong id="segment-total">—</strong><small>Market &amp; engineering</small></article>
-    </section>
-    <section id="intelligence" class="section">
-      <div class="section-heading"><div><h2>Intelligence brief</h2><p>Evidence-backed updates, newest first.</p></div><span class="pill"><span aria-hidden="true">✓</span> Human-approved only</span></div>
+    <section class="intro"><div><p class="eyebrow"><!-- latest-week -->Latest brief<!-- /latest-week --></p><h1>Commerce intelligence</h1><p>What changed in commerce search, personalization and engineering, and why it matters.</p></div></section>
+    <section id="intelligence" class="section" aria-label="Intelligence brief">
+      <details class="filter-toggle" id="filter-toggle"><summary>Search and filter</summary>
       <div class="filter-panel">
         <div class="filters" aria-label="Intelligence filters">
           <label class="search-field">Search<input id="update-query" type="search" placeholder="Search developments"></label>
@@ -47,11 +42,18 @@
         </details>
         <div class="filter-footer"><span id="update-count" aria-live="polite">Loading findings…</span><button id="clear-updates" type="button" class="text-button">Clear filters</button></div>
       </div>
-      <div id="updates" class="findings" aria-live="polite"></div>
+      </details>
+      <div id="updates" class="findings"><!-- findings --><!-- /findings --></div>
       <div class="pagination" id="pagination" hidden><span id="page-info" aria-live="polite"></span><div><button id="prev-page" type="button">Previous</button><button id="next-page" type="button">Next</button></div></div>
     </section>
     <details class="coverage" id="coverage">
-      <summary><span>Coverage by segment</span><span class="subtle">Watchlist &amp; publication activity</span></summary>
+      <summary><span>Coverage and activity</span><span class="subtle">What is tracked and what has been published</span></summary>
+    <section class="metrics" aria-label="Market intelligence summary">
+      <article class="metric primary"><span>Approved developments</span><strong id="finding-total">—</strong><small>All published history</small></article>
+      <article class="metric"><span>Organizations with findings</span><strong id="active-total">—</strong><small>In published history</small></article>
+      <article class="metric"><span>Organizations tracked</span><strong id="org-total">—</strong><small>Registered watchlist</small></article>
+      <article class="metric"><span>Latest source date</span><strong id="latest">—</strong><small>Newest published item</small></article>
+    </section>
       <div class="overview-grid">
         <article class="panel"><div class="panel-heading"><h3>Monitoring footprint</h3><p>Registered organizations by segment</p></div><div id="footprint" class="bars"></div><p class="footnote">Organizations can appear in multiple segments. Counts describe the watchlist, not successful source checks.</p></article>
         <article class="panel"><div class="panel-heading"><h3>Published activity</h3><p>Approved developments by segment</p></div><div id="activity" class="bars"></div><p class="footnote" id="activity-note">Loading publication data…</p></article>
@@ -73,7 +75,7 @@
       <article class="panel"><h2>Independent review</h2><p>Findings undergo qualification and independent review before human approval for publication.</p></article>
     </div>
   </section>
-  <footer><span>Developed by <a href="https://www.linkedin.com/in/nayeemuddinm/" target="_blank" rel="noopener noreferrer">Nayeem</a></span><span>Independent research · Human-reviewed publication</span></footer>
+  <footer><span>Developed by <a href="https://www.linkedin.com/in/nayeemuddinm/" target="_blank" rel="noopener noreferrer">Nayeem</a></span><span>Personal project · Human-reviewed · <a href="/feed.xml">RSS</a></span></footer>
 </main>
 </body>
 </html>

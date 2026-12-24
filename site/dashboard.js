@@ -25,6 +25,7 @@ function bars(id, groups, key) {
   const max = Math.max(1, ...groups.map(x => x[key]));
   $(id).replaceChildren(...groups.map(x => {
     const row = el('div', '', 'bar-row');
+    row.dataset.segment = x.segment;
     const head = el('div', '', 'bar-head');
     head.append(el('span', x.segment), el('strong', String(x[key])));
     const track = el('div', '', 'bar-track'), fill = el('div', '', 'bar-fill');
@@ -37,13 +38,17 @@ function empty(title, body) {
   box.append(el('h3',title), el('p',body)); return box;
 }
 function finding(x) {
-  const card = el('article','','finding');
+  const card = el('article','',x.priority==='lead'?'finding lead':'finding');
+  card.dataset.segment = x.segment;
   const meta = el('div','','finding-meta');
   meta.append(el('p',x.company,'company'),el('p',dateLabel(x.published_at),'date'),el('p',x.segment,'segment'));
   const type = x.intelligence_type === 'engineering' ? 'Engineering research' : x.maturity;
   if (type && type !== 'unknown') meta.append(el('p',type,'type'));
   const content = el('div','','finding-content');
-  content.append(el('h3',x.title),el('p',x.summary,'summary'));
+  const heading = el('h3');
+  if (x.slug) { const a = el('a',x.title); a.href = '/d/'+encodeURIComponent(x.slug)+'/'; heading.append(a); } else heading.textContent = x.title;
+  content.append(heading,el('p',x.summary,'summary'));
+  if (x.why_it_matters) { const why = el('div','','why'); why.append(el('h4','Why it matters'),el('p',x.why_it_matters)); content.append(why); }
   const bottom = el('div','','finding-bottom');
   if(x.technology_topics?.length){
     const topics=el('div','','topics'); topics.append(...x.technology_topics.map(t=>el('span',t,'topic'))); bottom.append(topics);
@@ -52,7 +57,7 @@ function finding(x) {
   const perspectives = el('div','','perspectives');
   for(const [title,value] of [['Product owner perspective',x.owner_value],['Architecture perspective',x.architecture]]) {
     if (!value) continue;
-    const p = el('div'); p.append(el('h4',title),el('p',value)); perspectives.append(p);
+    const p = el('div', '', title === 'Product owner perspective' ? 'product-perspective' : 'architecture-perspective'); p.append(el('h4',title),el('p',value)); perspectives.append(p);
   }
   if(perspectives.childElementCount){
     const details=el('details','','analysis');
@@ -61,13 +66,31 @@ function finding(x) {
   }
   card.append(meta,content); return card;
 }
+function weekLabel(start) {
+  const a=new Date(start+'T00:00:00Z'), b=new Date(a); b.setUTCDate(b.getUTCDate()+6);
+  const end=b.toISOString().slice(0,10);
+  const from=a.getUTCMonth()===b.getUTCMonth()?String(a.getUTCDate()):a.getUTCFullYear()===b.getUTCFullYear()?dateLabel(start).replace(/ \d{4}$/,''):dateLabel(start);
+  return {end,text:'Week of '+from+'–'+dateLabel(end)};
+}
+function grouped(rows) {
+  const out=[]; let current='';
+  for (const x of rows) {
+    const start=IntelligenceFilters.weekStart(x.published_at);
+    if (start!==current) {
+      current=start; const w=weekLabel(start), h=el('h3','','week-heading'), a=el('a',w.text);
+      a.href='/weeks/'+w.end+'/'; h.append(a); out.push(h);
+    }
+    out.push(finding(x));
+  }
+  return out;
+}
 async function init() {
   const [vendors, updates] = await Promise.all(['vendors.json','updates.json'].map(async path => {
     const r = await fetch(path); if (!r.ok) throw Error(path); const data=await r.json(); if(!Array.isArray(data))throw Error(path); return data;
   }));
   const approved=IntelligenceFilters.approvedUpdates(updates);
   const summary=IntelligenceFilters.summarize(vendors,approved);
-  for(const [id,value] of Object.entries({'org-total':summary.organizations,'segment-total':summary.segments,
+  for(const [id,value] of Object.entries({'org-total':summary.organizations,
       'finding-total':summary.findings,'active-total':summary.active,'latest':dateLabel(summary.latest)})) $(id).textContent=value;
   bars('footprint',summary.groups,'organizations'); bars('activity',summary.groups,'findings');
   $('activity').classList.add('activity');
@@ -90,12 +113,13 @@ async function init() {
     $('advanced-count').textContent=advanced?'('+advanced+' active)':'';
     const message=!approved.length?empty('Awaiting first approved publication','Weekly research is reviewed before it appears here. No unapproved or illustrative findings are shown.'):
       empty('No matching findings','Adjust the filters or clear them to view all published developments.');
-    $('updates').replaceChildren(...(visible.length?visible.map(finding):[message]));
+    $('updates').replaceChildren(...(visible.length?grouped(visible):[message]));
     $('pagination').hidden=pages<=1;
     $('page-info').textContent=filteredRows.length?'Showing '+(start+1)+'–'+Math.min(start+pageSize,filteredRows.length)+' of '+filteredRows.length:'';
     $('prev-page').disabled=page===0;
     $('next-page').disabled=page>=pages-1;
   }
+  if(approved.length>pageSize) $('filter-toggle').open=true;
   fields.forEach(id=>$(id).addEventListener('input',()=>renderUpdates(true)));
   $('clear-updates').addEventListener('click',()=>{fields.forEach(id=>$(id).value='');renderUpdates(true)});
   for (const [id,delta] of [['prev-page',-1],['next-page',1]]) {
@@ -124,6 +148,7 @@ async function init() {
     $('count').textContent=data.length+' of '+vendors.length+' organizations';
     $('vendors').replaceChildren(...(data.length?data.map(v=>{
       const c=el('details','','vendor');
+      if (v.segments.length === 1) c.dataset.segment = v.segments[0];
       const sources=v.sources.filter(s=>!seg||s.segment===seg);
       const heading=el('summary');
       heading.append(el('span',v.name,'vendor-name'),el('span',v.segments.join(' · '),'category'),
@@ -131,7 +156,7 @@ async function init() {
       c.append(heading);
       const list=el('ul');
       for(const s of sources) {
-        const li=el('li'); let label='Registered source';
+        const li=el('li'); li.dataset.segment = s.segment; let label='Registered source';
         try{label=new URL(s.url).hostname}catch{}
         li.append(link(s.url,label),el('span',s.segment));list.append(li);
       }

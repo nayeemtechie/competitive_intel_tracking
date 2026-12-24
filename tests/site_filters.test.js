@@ -38,3 +38,9 @@ test("real watchlist has 29 organizations, 31 segment memberships, four segments
 test("retracted records never reach the public view",()=>{
   assert.deepEqual(approvedUpdates([{...rows[0],status:"retracted"}]),[]);
 });
+test("weeks are newest first, then editorial priority",()=>{
+  const {weekStart}=require("../site/intelligence.js");
+  assert.equal(weekStart("2026-12-13"),"2026-12-07");assert.equal(weekStart("2027-01-01"),"2026-12-28");
+  const make=(title,published_at,priority)=>({...rows[0],title,published_at,priority});
+  assert.deepEqual(filterUpdates([make("a","2026-12-10","brief"),make("b","2026-12-07","lead"),make("c","2026-12-14")]).map(r=>r.title),["c","b","a"]);
+});
