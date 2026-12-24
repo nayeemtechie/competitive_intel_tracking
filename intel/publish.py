@@ -7,6 +7,7 @@ never leave a stale copy behind.
 import argparse
 import hashlib
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from datetime import date
@@ -14,12 +15,15 @@ from urllib.parse import urlsplit
 from .engineering import medium_scope, source_policy
 from .facts import NO_ARCHITECTURE, NO_OWNER_VALUE
 from .readiness import traceable
+from .build_site import PRIORITY
 
 ROOT=Path(__file__).resolve().parents[1]
 LEGACY="legacy-"
 REQUIRED=("company","segment","title","summary","maturity","published_at","source_url","status")
 # Pipeline filler for "nothing was documented". True, but not worth publishing.
 PLACEHOLDERS={"architecture":NO_ARCHITECTURE,"owner_value":NO_OWNER_VALUE}
+
+EDITORIAL=("slug","why_it_matters","priority")
 
 def source_key(row):
     return tuple(row[k] for k in ("company","segment","source_url","published_at"))
@@ -32,12 +36,29 @@ def legacy_id(row):
     raw=json.dumps([*source_key(row),row.get("title")],ensure_ascii=False,separators=(",",":"))
     return LEGACY+hashlib.sha256(raw.encode()).hexdigest()[:24]
 
+def slugify(row):
+    text=re.sub(r"[^a-z0-9]+","-",(row["company"]+" "+row["title"]).lower()).strip("-")
+    return text[:80].rsplit("-",1)[0].strip("-") if len(text)>80 else text
+
+def add_slugs(rows):
+    """Permanent page address: assigned once, then kept through corrections."""
+    used={x["slug"] for x in rows if x.get("slug")}
+    for x in rows:
+        if x["status"]!="approved" or x.get("slug"): continue
+        base=slugify(x) or "development"; slug=base
+        if slug in used: slug=base+"-"+x["published_at"]
+        if slug in used: slug=base+"-"+x["id"].removeprefix(LEGACY)[:12].lower()
+        if slug in used: raise ValueError("Could not assign a unique address: "+x["id"])
+        x["slug"]=slug; used.add(slug)
+    return rows
+
 def public_row(item):
     row={"id":item["development_id"],**{k:item[k] for k in REQUIRED}}
     for key,placeholder in PLACEHOLDERS.items():
         value=(item.get(key) or "").strip()
         if value and value!=placeholder: row[key]=value
-    for key in ("technology_topics","intelligence_type"):
+    if item.get("priority") and item["priority"] not in PRIORITY: raise ValueError("Unknown priority: "+str(item["priority"]))
+    for key in ("technology_topics","intelligence_type","why_it_matters","priority"):
         if item.get(key): row[key]=item[key]
     return row
 
@@ -64,9 +85,10 @@ def merge(old,new):
             if related: warnings.append(item["id"]+" shares its source and date with "+", ".join(related)+"; confirm it is a different development")
             match=len(rows); rows.append(item)
         else:
-            rows[match]=item
+            # Editorial fields and the page address survive a pipeline re-export.
+            rows[match]={**{k:rows[match][k] for k in EDITORIAL if k in rows[match]},**item}
         claimed.add(match)
-    return rows,warnings
+    return add_slugs(rows),warnings
 
 def retract(rows,target,reason,today):
     """Keep a minimal tombstone: withdrawn text must not stay in the public file."""
@@ -89,13 +111,13 @@ def write(rows,window=None):
         found=[x for x in rows if x["status"]=="approved" and start<=x["published_at"]<=end]
         dump(archive/(end+".json"),{"week_start":start,"week_end":end,"findings":found})
 
-def main():
+def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("reviewed",type=Path,nargs="?")
     p.add_argument("--confirm-reviewed",action="store_true",required=True)
     p.add_argument("--retract",metavar="ID",help="Withdraw one published development by its ID")
     p.add_argument("--reason",help="Public reason for the retraction")
-    args=p.parse_args()
+    args=p.parse_args(argv)
     old=json.loads((ROOT/"site/updates.json").read_text())
     if bool(args.reviewed)==bool(args.retract):
         p.error("Provide either a reviewed digest or --retract ID")
@@ -133,7 +155,8 @@ def main():
             p.error("Source outside configured publication scope")
         if not start<=date.fromisoformat(item["published_at"])<=end:
             p.error("Article outside digest window")
-        public.append(public_row(item))
+        try: public.append(public_row(item))
+        except ValueError as exc: p.error(str(exc))
     if len({x["id"] for x in public})!=len(public):
         p.error("Development IDs must be unique")
     try: rows,warnings=merge(old,public)

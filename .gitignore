@@ -6,3 +6,4 @@ private_data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+dist/
