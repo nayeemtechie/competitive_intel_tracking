@@ -1,0 +1,140 @@
+{
+  "week_start": "2026-12-14",
+  "week_end": "2026-12-20",
+  "trends": [],
+  "stories": [
+    {
+      "slug": "adobe-commerce-business-agent",
+      "beat": "AI shopping",
+      "organization": "Adobe",
+      "headline": "Adobe gives brands an agent to deal with shoppers' agents",
+      "summary": "Adobe Commerce Business Agent is designed to recognise personal AI agents, understand what they want and let them buy within limits the brand sets. Adobe's announcement gave no general release date or price.",
+      "why_it_matters": "Retail sites were built to keep bots out. Now some bots are customers, so sites need a way to tell the two apart and decide what each may do.",
+      "published_at": "2026-12-16",
+      "source_name": "Adobe",
+      "source_url": "https://news.adobe.com/news/2026/12/adobe-unveils-new-tools",
+      "source_type": "official",
+      "lead": true
+    },
+    {
+      "slug": "stripe-tests-referral-fees-for-ai-agents",
+      "beat": "Payments",
+      "organization": "Stripe",
+      "headline": "Stripe tests paying AI agents a referral fee",
+      "summary": "In a private preview, agents that send a purchase to a seller can collect a fee of up to 50% of the amount captured. During the preview, the fee is not reversed on refunds or disputes.",
+      "why_it_matters": "This could become the affiliate model for AI shopping. It also raises a fair question for shoppers: is the agent recommending the best product or the best commission?",
+      "published_at": "2026-12-18",
+      "source_name": "Agentic Commerce Atlas",
+      "source_url": "https://agenticcommerceatlas.com/news/",
+      "source_type": "press"
+    },
+    {
+      "slug": "shopify-spend-limits-openai-dots",
+      "beat": "Payments",
+      "organization": "Shopify and OpenAI",
+      "headline": "Shoppers can give an AI agent a spending limit at Shopify stores",
+      "summary": "Shoppers can pre-approve purchases by dots, OpenAI's personal agent. They choose the store, the limit, how often it resets and the payment method, and dots can then buy without asking each time.",
+      "why_it_matters": "Set limits are a practical answer to the trust problem. Repeat purchases such as coffee or pet food are the likely starting point, which puts brand loyalty in the agent's hands.",
+      "published_at": "2026-12-15",
+      "source_name": "Agentic Commerce Atlas",
+      "source_url": "https://agenticcommerceatlas.com/news/",
+      "source_type": "press"
+    },
+    {
+      "slug": "google-gemini-agent-deals-google-pay",
+      "beat": "AI shopping",
+      "organization": "Google",
+      "headline": "Google's Gemini agent watches for deals and can buy them",
+      "summary": "The agent is rolling out free to eligible adults in the US, Canada, Australia and South Korea. It can pay with Google Pay once the shopper approves, though checkout is US-only for now.",
+      "why_it_matters": "A patient agent that waits for the right price changes how promotions work. Retailers may see more demand land the moment a price drops and less before it.",
+      "published_at": "2026-12-14",
+      "source_name": "Agentic Commerce Atlas",
+      "source_url": "https://agenticcommerceatlas.com/news/",
+      "source_type": "press"
+    },
+    {
+      "slug": "airbnb-sift-search-filter-ranking",
+      "beat": "Search & personalization",
+      "organization": "Airbnb",
+      "headline": "Airbnb ranks search filters by reading a guest's recent behaviour",
+      "summary": "A model called SIFT replaces hand-built features with a guest's search and booking history. In an online test, a version tuned to promote hotels raised hotel bookings by 3.8%.",
+      "why_it_matters": "Filters are often a fixed list. Treating them as recommendations is an idea retailers can borrow, especially in categories with dozens of attributes.",
+      "published_at": "2026-12-15",
+      "source_name": "Airbnb Engineering",
+      "source_url": "https://airbnb.tech/ai-ml/beyond-the-mlp-sequence-modeling-for-search-filter-ranking/",
+      "source_type": "official"
+    },
+    {
+      "slug": "bristol-farms-shelf-robots-chainwide",
+      "beat": "Stores",
+      "organization": "Bristol Farms",
+      "headline": "Bristol Farms takes shelf-scanning robots chainwide",
+      "summary": "The Southern California grocer is expanding Simbe's Tally robots after a seven-store pilot in 2026. Tally looks for empty shelves, wrong prices and misplaced items, then checks the fix on its next pass.",
+      "why_it_matters": "Moving from pilot to every store is the real test for store robots. Finding the gap is only half the job; confirming that someone fixed it is what earns the budget.",
+      "published_at": "2026-12-15",
+      "source_name": "Retail Technology Innovation Hub",
+      "source_url": "https://retailtechinnovationhub.com/home/2026/12/21/snapchat-and-jd-sports-put-a-modern-spin-on-christmas-last-weeks-biggest-retail-technology-plays",
+      "source_type": "press"
+    },
+    {
+      "slug": "carrefour-israel-ai-video-80-stores",
+      "beat": "Stores",
+      "organization": "Carrefour Israel",
+      "headline": "Carrefour's Israel franchisee adds AI to cameras in 80 stores",
+      "summary": "Lumana's software works with existing cameras in more than 80 stores to spot events and alert staff. A separate pilot gives managers live guidance on queues, stock and safety.",
+      "why_it_matters": "Using cameras already on the ceiling avoids the cost that stopped many earlier projects. Staff and shopper privacy will need a clear answer before others follow.",
+      "published_at": "2026-12-17",
+      "source_name": "Retail Technology Innovation Hub",
+      "source_url": "https://retailtechinnovationhub.com/home/2026/12/21/snapchat-and-jd-sports-put-a-modern-spin-on-christmas-last-weeks-biggest-retail-technology-plays",
+      "source_type": "press"
+    },
+    {
+      "slug": "amazon-zipline-drone-delivery-2027",
+      "beat": "Fulfilment",
+      "organization": "Amazon and Zipline",
+      "headline": "Amazon will use Zipline drones for some orders from 2027",
+      "summary": "Zipline will deliver orders from selected Amazon Now and same-day sites, with more locations to follow. Zipline already works with more than 500 businesses, including Walmart.",
+      "why_it_matters": "Amazon has its own drone programme, so using an outside supplier suggests speed to market matters more than owning the technology.",
+      "published_at": "2026-12-18",
+      "source_name": "Retail Technology Innovation Hub",
+      "source_url": "https://retailtechinnovationhub.com/home/2026/12/21/snapchat-and-jd-sports-put-a-modern-spin-on-christmas-last-weeks-biggest-retail-technology-plays",
+      "source_type": "press"
+    },
+    {
+      "slug": "tesco-wing-drone-trial-chorley",
+      "beat": "Fulfilment",
+      "organization": "Tesco",
+      "headline": "Tesco trials grocery drones with Wing in Lancashire",
+      "summary": "Tesco is testing home delivery of small grocery orders by drone in Chorley to see whether it could become a regular option.",
+      "why_it_matters": "Small top-up baskets are the hardest to deliver at a profit by van. A trial outside the big cities will show whether drones change that sum.",
+      "published_at": "2026-12-16",
+      "source_name": "Retail Technology Innovation Hub",
+      "source_url": "https://retailtechinnovationhub.com/home/2026/12/21/snapchat-and-jd-sports-put-a-modern-spin-on-christmas-last-weeks-biggest-retail-technology-plays",
+      "source_type": "press"
+    },
+    {
+      "slug": "walmart-creator-for-advertisers",
+      "beat": "Retail media",
+      "organization": "Walmart",
+      "headline": "Walmart links creators to its advertising business",
+      "summary": "A pilot called Walmart Creator for Advertisers lets brands commission creators and run the content as targeted ads on Meta and TikTok. Procter & Gamble is the launch partner.",
+      "why_it_matters": "Walmart plans to connect those ads to sales online and in stores. That proof of purchase is what social platforms struggle to offer on their own.",
+      "published_at": "2026-12-18",
+      "source_name": "Retail Around The World",
+      "source_url": "https://retailslop.substack.com/p/retail-around-the-world-18-december-d82",
+      "source_type": "press"
+    },
+    {
+      "slug": "new-look-suspends-online-sales-cyber-incident",
+      "beat": "Security",
+      "organization": "New Look",
+      "headline": "New Look pauses online sales after a cyber incident",
+      "summary": "The UK fashion retailer suspended trading on its website and app during the Christmas period while it investigated.",
+      "why_it_matters": "Peak season is when an outage costs most. The useful question for any retailer is how long it could trade with its website switched off.",
+      "published_at": "2026-12-16",
+      "source_name": "Retail Around The World",
+      "source_url": "https://retailslop.substack.com/p/retail-around-the-world-16-december-4fc",
+      "source_type": "press"
+    }
+  ]
+}

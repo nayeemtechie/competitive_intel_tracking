@@ -1,0 +1,19 @@
+{
+  "week_start": "2026-12-07",
+  "week_end": "2026-12-13",
+  "trends": [],
+  "stories": [
+    {
+      "slug": "flipkart-raises-ninjacart-stake",
+      "beat": "Deals & policy",
+      "organization": "Flipkart",
+      "headline": "Flipkart puts another $6 million into Ninjacart",
+      "summary": "Flipkart's stake in the Bengaluru fresh-produce supply company will rise to 12.29%. The round reportedly values Ninjacart at about $700 million, below its $815 million valuation in 2021.",
+      "why_it_matters": "The sum is small, but fresh produce is the hardest part of quick commerce to get right. Closer ties to a supplier could matter more than another set of dark stores.",
+      "published_at": "2026-12-10",
+      "source_name": "Entrackr",
+      "source_url": "https://entrackr.com/exclusive/exclusive-flipkart-set-to-invest-in-ninjacart-at-700-mn-valuation-12894241",
+      "source_type": "press"
+    }
+  ]
+}

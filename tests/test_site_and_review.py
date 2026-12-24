@@ -1,46 +1,80 @@
 import copy
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
-from intel import build_site, publish, review
+from intel import build_site, editions, publish, review
 from test_readiness import fixture, VENDORS
 
 ROOT=Path(__file__).resolve().parents[1]
 
 def row(**kw):
-    return {"id":"a","slug":"a","company":"A","segment":"S","title":"T","summary":"Text","maturity":"ga","published_at":"2026-12-09","source_url":"https://a.example/x","status":"approved",**kw}
+    return {"id":"a","slug":"a","company":"A","segment":"Search & Discovery","title":"T","summary":"Text","maturity":"ga","published_at":"2026-12-09","source_url":"https://a.example/x","status":"approved",**kw}
+
+def story(**kw):
+    return {"slug":"s","beat":"Payments","organization":"Org","headline":"Headline","summary":"Summary","why_it_matters":"Because","published_at":"2026-12-15","source_name":"Paper","source_url":"https://p.example/x","source_type":"press",**kw}
+
+def paper(*stories,trends=(),start="2026-12-14",end="2026-12-20"):
+    return {"week_start":start,"week_end":end,"trends":list(trends),"stories":list(stories)}
+
+class EditionTests(unittest.TestCase):
+    def check(self,edition,name="2026-12-20"): return editions.validate(edition,name)
+    def test_valid_edition(self): self.check(paper(story(lead=True),story(slug="t")))
+    def test_invalid_stories_are_rejected(self):
+        for bad in ({"beat":"Gossip"},{"slug":"../x"},{"source_url":"http://p.example"},{"source_url":"javascript:alert(1)"},{"source_url":"https://u:p@p.example"},
+                    {"published_at":"2026-12-21"},{"source_type":"checked"},{"summary":""},{"summary":"<b>x</b>"},{"why_it_matters":"See https://x.example"},
+                    {"headline":"x"*91},{"lead":"yes"},{"status":"approved"}):
+            with self.subTest(bad),self.assertRaises(ValueError): self.check(paper(story(**bad)))
+        missing=story();del missing["source_name"]
+        with self.assertRaises(ValueError): self.check(paper(missing))
+    def test_week_leads_and_trends(self):
+        with self.assertRaises(ValueError): self.check(paper(story(lead=True),story(slug="t",lead=True)))
+        with self.assertRaises(ValueError): self.check(paper(story()),"2026-12-27")
+        with self.assertRaises(ValueError): self.check(paper(story(),start="2026-12-15",end="2026-12-21"),"2026-12-21")
+        with self.assertRaises(ValueError): self.check(paper(story(),trends=[{"title":"T","take":"One story is not a trend","stories":["s"]}]))
 
 class BuildTests(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
-        self.site=Path(tmp.name)/"site";self.out=Path(tmp.name)/"dist";self.site.mkdir()
-        (self.site/"index.html").write_text((ROOT/"site/index.html").read_text())
-    def build(self,*rows):
+        self.site=Path(tmp.name)/"site";self.out=Path(tmp.name)/"dist";(self.site/"editions").mkdir(parents=True)
+        (self.site/"vendors.json").write_text(json.dumps(VENDORS))
+    def build(self,*rows,papers=()):
         (self.site/"updates.json").write_text(json.dumps(rows))
+        for p in papers: (self.site/"editions"/(p["week_end"]+".json")).write_text(json.dumps(p))
         return build_site.build(self.site,self.out)
+    def read(self,path): return (self.out/path).read_text()
     def test_pages_feed_and_escaping(self):
         self.build(row(title="<script>x</script> & more",why_it_matters="Because <b>"),row(id="b",slug="b",published_at="2026-12-01"),{"id":"c","status":"retracted"})
-        home=(self.out/"index.html").read_text()
-        self.assertNotIn("<script>x",home);self.assertIn("&lt;script&gt;x",home)
-        self.assertIn('href="/d/a/"',home);self.assertIn("Week of 7–13 Dec 2026",home)
-        self.assertTrue((self.out/"weeks/2026-12-13/index.html").is_file())
-        self.assertIn("Because &lt;b&gt;",(self.out/"d/a/index.html").read_text())
-        self.assertEqual(len(ET.fromstring((self.out/"feed.xml").read_text()).findall(".//item")),2)
-        ET.fromstring((self.out/"sitemap.xml").read_text())
-    def test_order_week_labels_and_empty_site(self):
-        rows=[row(id="1",published_at="2026-12-10",priority="brief"),row(id="2",published_at="2026-12-07",priority="lead"),row(id="3",published_at="2026-12-14")]
-        self.assertEqual([x["id"] for x in build_site.ordered(rows)],["3","2","1"])
+        home=self.read("index.html")
+        self.assertNotIn("<script>x",home);self.assertIn("&lt;script&gt;x",home);self.assertIn("Week of 7–13 Dec 2026",home)
+        self.assertIn("Because &lt;b&gt;",self.read("d/a/index.html"));self.assertIn("Evidence checked",self.read("d/a/index.html"))
+        self.assertEqual(len(ET.fromstring(self.read("feed.xml")).findall(".//item")),2)
+        ET.fromstring(self.read("sitemap.xml"));self.assertTrue((self.out/"weeks/2026-12-13/index.html").is_file())
+    def test_editions_merge_and_keep_their_own_source_label(self):
+        trend={"title":"T","take":"Two stories","stories":["s","a"]}
+        self.assertEqual(self.build(row(),papers=[paper(story(lead=True),trends=[trend])]),(2,2))
+        self.assertIn("Press report",self.read("d/s/index.html"));self.assertNotIn("Evidence checked",self.read("d/s/index.html"))
+        self.assertIn("Headline</a></h1>",self.read("index.html"))
+    def test_order_labels_and_empty_site(self):
+        rows=[row(id="1",slug="1",published_at="2026-12-10",priority="brief"),row(id="2",slug="2",published_at="2026-12-07",priority="lead"),row(id="3",slug="3",published_at="2026-12-14")]
+        self.assertEqual([x["slug"] for x in build_site.collect(rows,[])],["3","2","1"])
         self.assertEqual(build_site.week_label(build_site.week_start("2027-01-01")),"Week of 28 Dec 2026–3 Jan 2027")
-        self.assertEqual(self.build(),(0,0))
-    def test_unsafe_rows_fail_the_build(self):
+        self.assertEqual(self.build(),(0,0));self.assertIn("first edition",self.read("index.html"))
+    def test_unsafe_or_conflicting_rows_fail_the_build(self):
         for bad in ({"source_url":"javascript:alert(1)"},{"slug":"../x"},{"slug":""}):
             with self.assertRaises(ValueError): self.build(row(**bad))
         with self.assertRaises(ValueError): self.build(row(),row(id="b"))
-    def test_live_site_builds(self):
+        with self.assertRaises(ValueError): self.build(row(slug="s"),papers=[paper(story())])
+        with self.assertRaises(ValueError): self.build(papers=[paper(story(),trends=[{"title":"T","take":"x","stories":["s","gone"]}])])
+    def test_live_site_builds_without_broken_internal_links(self):
         self.assertGreater(build_site.build(out=self.out)[0],0)
+        for page in self.out.rglob("*.html"):
+            for link in re.findall(r'(?:href|src)="(/[^"#?]*)"',page.read_text()):
+                target=self.out/link.strip("/")
+                self.assertTrue((target/"index.html").is_file() if link.endswith("/") else target.is_file(),(page.name,link))
 
 class ReviewTests(unittest.TestCase):
     def setUp(self):
