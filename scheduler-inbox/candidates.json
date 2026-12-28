@@ -1,31 +1,26 @@
 {
   "schema_version": 1,
-  "week_start": "2026-12-14",
-  "week_end": "2026-12-20",
-  "generated_at": "2026-12-23T14:59:21+05:30",
+  "week_start": "2026-12-21",
+  "week_end": "2026-12-27",
+  "generated_at": "2026-12-28T06:03:13+05:30",
   "segments": [
     {
       "company": "Algolia",
       "segment": "Search & Discovery",
-      "status": "partial",
+      "status": "complete",
       "urls": []
     },
     {
       "company": "Bloomreach",
       "segment": "Search & Discovery",
-      "status": "partial",
-      "urls": [
-        "https://documentation.bloomreach.com/loomi-connect/changelog/version-012"
-      ]
+      "status": "complete",
+      "urls": []
     },
     {
       "company": "Bloomreach",
       "segment": "Content Personalization",
-      "status": "partial",
-      "urls": [
-        "https://documentation.bloomreach.com/loomi-connect/changelog/version-012",
-        "https://documentation.bloomreach.com/engagement/docs/ios-sdk-release-notes"
-      ]
+      "status": "complete",
+      "urls": []
     },
     {
       "company": "Constructor",
@@ -36,13 +31,13 @@
     {
       "company": "Coveo",
       "segment": "Search & Discovery",
-      "status": "partial",
+      "status": "complete",
       "urls": []
     },
     {
       "company": "Google",
       "segment": "Search & Discovery",
-      "status": "partial",
+      "status": "complete",
       "urls": []
     },
     {
@@ -96,19 +91,22 @@
     {
       "company": "Adobe Target",
       "segment": "Content Personalization",
-      "status": "partial",
+      "status": "complete",
       "urls": []
     },
     {
       "company": "Insider One",
       "segment": "Content Personalization",
       "status": "partial",
-      "urls": []
+      "urls": [
+        "https://academy.insiderone.com/docs/email-campaign-approval-mechanism",
+        "https://academy.insiderone.com/docs/snapchat-ads-remarketing-segment"
+      ]
     },
     {
       "company": "Mastercard Dynamic Yield",
       "segment": "Content Personalization",
-      "status": "partial",
+      "status": "complete",
       "urls": []
     },
     {
@@ -121,9 +119,7 @@
       "company": "Salesforce",
       "segment": "Content Personalization",
       "status": "partial",
-      "urls": [
-        "https://www.salesforce.com/news/stories/salesforce-in-claude-ga-announcement/?bc=DB"
-      ]
+      "urls": []
     },
     {
       "company": "SAP Emarsys / Engagement Cloud",
@@ -134,10 +130,8 @@
     {
       "company": "CleverTap",
       "segment": "Content Personalization",
-      "status": "partial",
-      "urls": [
-        "https://docs.clevertap.com/docs/events-changelog"
-      ]
+      "status": "complete",
+      "urls": []
     },
     {
       "company": "Kameleoon",
@@ -172,13 +166,13 @@
     {
       "company": "Target Tech",
       "segment": "Retail & Marketplace Engineering",
-      "status": "partial",
+      "status": "complete",
       "urls": []
     },
     {
       "company": "Wayfair Tech",
       "segment": "Retail & Marketplace Engineering",
-      "status": "partial",
+      "status": "complete",
       "urls": []
     },
     {
@@ -190,16 +184,14 @@
     {
       "company": "Uber Engineering",
       "segment": "Adjacent Commerce Engineering",
-      "status": "partial",
+      "status": "complete",
       "urls": []
     },
     {
       "company": "Airbnb Engineering & Data Science",
       "segment": "Adjacent Commerce Engineering",
       "status": "complete",
-      "urls": [
-        "https://airbnb.tech/ai-ml/beyond-the-mlp-sequence-modeling-for-search-filter-ranking/"
-      ]
+      "urls": []
     }
   ]
 }
