@@ -1,6 +1,7 @@
 """Build the public site into dist/. Reads only site/; no network or credentials."""
 import argparse
 import json
+import os
 import re
 import shutil
 from datetime import date, datetime, time, timedelta, timezone
@@ -12,7 +13,15 @@ from . import editions
 from .editions import BEATS, SLUG, safe_url
 
 ROOT=Path(__file__).resolve().parents[1]
-BASE="https://ecommerce-personalization-radar.netlify.app"
+NETLIFY="https://ecommerce-personalization-radar.netlify.app"
+
+def base_url(value):
+    """Netlify sets URL to the site's primary domain, so a custom domain needs no code change."""
+    u=urlsplit(value or NETLIFY)
+    if u.scheme!="https" or not u.hostname or u.path.strip("/") or u.query or u.fragment or u.username or u.port: raise ValueError("Invalid site URL: "+value)
+    return "https://"+u.hostname
+
+BASE=base_url(os.environ.get("URL"))
 NAME="Commerce Intelligence Radar"
 TAGLINE="The week in retail technology: what changed, and why it matters."
 PRIORITY={"lead":0,"notable":1,"brief":2}
@@ -107,7 +116,7 @@ def shell(head,body,path):
             f'{head}<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="{NAME}" href="/feed.xml">'
             '<link rel="preload" href="/fonts/sofia-sans-condensed-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css"><script src="/site.js" defer></script></head>'
             f'<body><a class="skip" href="#main">Skip to content</a><header class="site"><div class="wrap"><a class="brand" href="/">Commerce Intelligence Radar</a><nav aria-label="Main">{nav}</nav></div></header>'
-            f'<main id="main">{body}</main><footer class="site"><div class="wrap"><p>A personal project by <a href="https://www.linkedin.com/in/nayeemuddinm/" target="_blank" rel="noopener noreferrer">Nayeem</a>. Every story is reviewed before it is published.</p><p><a href="/feed.xml">Follow by RSS</a></p></div></footer></body></html>\n')
+            f'<main id="main">{body}</main><footer class="site"><div class="wrap"><p>A personal project by <a href="https://www.linkedin.com/in/nayeemuddinm/" target="_blank" rel="noopener noreferrer">Nayeem</a>. Every story is reviewed before it is published.</p><p class="also"><a href="https://ai.nayeemuddin.com/">AI Pulse</a><a href="https://nayeemuddin.com/">Tech Made Easy</a><a href="/feed.xml">Follow by RSS</a></p></div></footer></body></html>\n')
 
 def short(text): return text if len(text)<=200 else text[:200].rsplit(" ",1)[0]+"…"
 
@@ -178,6 +187,8 @@ def build(site=ROOT/"site",out=ROOT/"dist"):
     (out/"feed.xml").write_text(feed(rows))
     (out/"sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+"".join(f"<url><loc>{BASE}{p}</loc></url>" for p in paths)+"</urlset>\n")
     (out/"robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n")
+    # Once a custom domain is primary, send old links to the same page there. Previews use other hosts.
+    if BASE!=NETLIFY: (out/"_redirects").write_text(f"{NETLIFY}/* {BASE}/:splat 301!\n")
     return len(rows),len(weeks)
 
 def main():

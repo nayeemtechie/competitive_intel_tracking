@@ -69,6 +69,15 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.build(row(),row(id="b"))
         with self.assertRaises(ValueError): self.build(row(slug="s"),papers=[paper(story())])
         with self.assertRaises(ValueError): self.build(papers=[paper(story(),trends=[{"title":"T","take":"x","stories":["s","gone"]}])])
+    def test_custom_domain_sets_links_and_redirects_the_old_address(self):
+        self.assertEqual(build_site.base_url(None),build_site.NETLIFY)
+        for bad in ("http://x.example","https://x.example/path","https://u:p@x.example","x.example"):
+            with self.assertRaises(ValueError): build_site.base_url(bad)
+        with patch.object(build_site,"BASE",build_site.base_url("https://retail.example.com/")): self.build(row())
+        self.assertIn('rel="canonical" href="https://retail.example.com/d/a/"',self.read("d/a/index.html"))
+        self.assertEqual(self.read("_redirects"),build_site.NETLIFY+"/* https://retail.example.com/:splat 301!\n")
+        with patch.object(build_site,"BASE",build_site.NETLIFY): self.build(row())
+        self.assertFalse((self.out/"_redirects").exists())
     def test_live_site_builds_without_broken_internal_links(self):
         self.assertGreater(build_site.build(out=self.out)[0],0)
         for page in self.out.rglob("*.html"):

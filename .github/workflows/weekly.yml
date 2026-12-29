@@ -57,29 +57,32 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m intel.offline_tests
+      # Artifacts of a public repository are public. Stop before any paid call if they cannot be encrypted.
+      - name: Check the artifact passphrase
+        env:
+          ARTIFACT_PASSPHRASE: ${{ secrets.ARTIFACT_PASSPHRASE }}
+        run: |
+          python -m intel.private_bundle check || { echo "::error::Add a repository secret named ARTIFACT_PASSPHRASE (20+ characters). See docs/private-artifacts.md."; exit 1; }
       - name: Restore private discovery state
         env:
           GH_TOKEN: ${{ github.token }}
+          ARTIFACT_PASSPHRASE: ${{ secrets.ARTIFACT_PASSPHRASE }}
         run: |
           mkdir -p private_state
           # Only successful runs of this workflow on main can provide cache state.
           if [ "$GITHUB_REF" = refs/heads/main ]; then
             for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/weekly.yml/runs?branch=main&status=success&per_page=10" --jq '.workflow_runs[].id' || true); do
               id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=discovery-state" --jq '.artifacts[] | select(.expired == false) | .id' | head -1 || true)
-              if [ -n "$id" ] && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/state.zip && unzip -p /tmp/state.zip history.json > private_state/history.json; then
-                break
+              if [ -n "$id" ] && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/state.zip; then
+                if python -m intel.private_bundle open /tmp/state.zip --out private_state; then break; fi
+                # State saved before encryption was introduced.
+                if unzip -p /tmp/state.zip history.json > private_state/history.json 2>/dev/null; then break; fi
               fi
               rm -f private_state/history.json
             done
           fi
           if [ ! -s private_state/history.json ]; then
-            seeds=()
-            for id in 17039376484 17103610993 17514942720; do
-              if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "/tmp/seed-$id.zip"; then
-                seeds+=(--seed "$id:/tmp/seed-$id.zip")
-              fi
-            done
-            python -m intel.history --state private_state/history.json "${seeds[@]}"
+            python -m intel.history --state private_state/history.json
           fi
       - name: Fetch scheduler URL handoff (scheduled runs only)
         if: github.event_name == 'schedule' && env.SCHEDULER_MODE != 'off'
@@ -114,19 +117,28 @@ jobs:
           RESEARCH_OUTCOME: ${{ steps.research.outcome }}
         run: |
           python -m intel.readiness --digest private_data/weekly-digest.json --out private_data --research-outcome "${RESEARCH_OUTCOME:-skipped}" --step-summary
-      - name: Upload private digest
-        if: always()
+      - name: Encrypt private output
+        id: seal
+        if: always() && steps.research.outcome != 'skipped'
+        env:
+          ARTIFACT_PASSPHRASE: ${{ secrets.ARTIFACT_PASSPHRASE }}
+        run: |
+          python -m intel.private_bundle seal private_data sealed/weekly-digest.enc
+          mkdir -p state_only && cp private_state/history.json state_only/
+          python -m intel.private_bundle seal state_only sealed/discovery-state.enc
+      - name: Upload encrypted digest
+        if: always() && steps.seal.outcome != 'skipped'
         uses: actions/upload-artifact@v6
         with:
           name: weekly-digest
-          path: private_data/
+          path: sealed/weekly-digest.enc
           retention-days: 30
-          if-no-files-found: warn
-      - name: Persist private discovery state
+          if-no-files-found: error
+      - name: Persist encrypted discovery state
         if: success() && github.ref == 'refs/heads/main' && !inputs.company && !inputs.end_date && (github.event_name == 'schedule' || inputs.stage == 'full')
         uses: actions/upload-artifact@v6
         with:
           name: discovery-state
-          path: private_state/history.json
+          path: sealed/discovery-state.enc
           retention-days: 30
           if-no-files-found: error

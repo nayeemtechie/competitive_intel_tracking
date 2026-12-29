@@ -38,14 +38,24 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -v
+      - name: Check the artifact passphrase
+        env:
+          ARTIFACT_PASSPHRASE: ${{ secrets.ARTIFACT_PASSPHRASE }}
+        run: python -m intel.private_bundle check
       - name: Run historical discovery benchmark
         run: |
           args=()
           if [ -n "$COMPANY" ]; then args+=(--company "$COMPANY"); fi
           python -m intel.benchmark --mode "$MODE" "${args[@]}"
+      - name: Encrypt benchmark output
+        id: seal
+        if: always()
+        env:
+          ARTIFACT_PASSPHRASE: ${{ secrets.ARTIFACT_PASSPHRASE }}
+        run: python -m intel.private_bundle seal private_data/benchmarks sealed/historical-benchmark.enc
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: historical-benchmark
-          path: private_data/benchmarks/
+          path: sealed/historical-benchmark.enc
           retention-days: 30
