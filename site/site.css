@@ -104,6 +104,8 @@ dt .kind { font-size: 1.125rem; font-weight: 700; }
 footer.site { border-top: 1px solid var(--rule); font-size: 1rem; }
 footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; padding-block: 1.5rem 2.5rem; }
 
+.also { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+
 @media (max-width: 60rem) { .ticket-grid { grid-template-columns: minmax(0, 1fr); } .receipt { max-width: 27rem; } }
 @media (max-width: 40rem) {
   body { font-size: 1.0625rem; }

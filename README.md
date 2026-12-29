@@ -44,13 +44,14 @@ The existing GitHub Actions weekly workflow runs Mondays at 02:30 UTC (08:00 IST
 - [Source reliability](docs/phase-9.2.1-source-reliability.md)
 - [Incremental discovery](docs/phase-9.2.2-incremental-discovery.md)
 - [Private retail tech brief](docs/private-brief.md)
+- [Private artifacts](docs/private-artifacts.md) and [custom domain](docs/custom-domain.md)
 - [Weekly edition: ChatGPT prompt and format](docs/weekly-edition.md)
 
 Generated weekly artifacts include the digest, source health, evidence and qualification audit, provider usage and production-readiness checks. Treat diagnostic artifacts as non-public and restrict access at the repository level.
 
 ## Editorial publication
 
-Unzip the `weekly-digest` artifact, then:
+Download the `weekly-digest` artifact and open it with your passphrase (see [private artifacts](docs/private-artifacts.md)), then:
 
 ```sh
 python -m intel.review prepare DIGEST_DIR
