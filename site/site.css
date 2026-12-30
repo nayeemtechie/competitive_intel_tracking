@@ -95,8 +95,6 @@ time { color: var(--muted); }
 .related { display: grid; gap: .5rem; }
 .headlines li { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0 2rem; padding-block: .5rem; border-top: 1px solid var(--rule); }
 .headlines span { color: var(--muted); font-size: 1rem; }
-.vendors li { display: flex; flex-wrap: wrap; gap: 0 1rem; padding-block: .5rem; border-top: 1px solid var(--rule); font-size: 1rem; }
-.vendors b { flex: 0 0 15rem; }
 dl { display: grid; gap: .25rem; }
 dd { margin-bottom: .75rem; }
 dt .kind { font-size: 1.125rem; font-weight: 700; }

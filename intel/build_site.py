@@ -111,7 +111,7 @@ def meta(title,description,path,kind="website"):
             f'<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="{NAME}: the week in retail technology"><meta name="twitter:card" content="summary_large_image">')
 
 def shell(head,body,path):
-    nav="".join(f'<a href="{p}"{" aria-current=page" if p==path else ""}>{t}</a>' for t,p in (("This week","/"),("Archive","/weeks/"),("Watchlist","/watchlist/"),("How it works","/about/")))
+    nav="".join(f'<a href="{p}"{" aria-current=page" if p==path else ""}>{t}</a>' for t,p in (("This week","/"),("Archive","/weeks/"),("How it works","/about/")))
     return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FFD60A">'
             f'{head}<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="alternate" type="application/rss+xml" title="{NAME}" href="/feed.xml">'
             '<link rel="preload" href="/fonts/sofia-sans-condensed-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css"><script src="/site.js" defer></script></head>'
@@ -131,13 +131,6 @@ def share(path,title):
     return (f'<p class="share"><a href="https://www.linkedin.com/sharing/share-offsite/?url={quote(BASE+path,safe="")}" target="_blank" rel="noopener noreferrer">Share on LinkedIn</a>'
             f'<button type="button" data-print hidden>Print or save as PDF</button></p>')
 
-def watchlist(vendors):
-    groups={}
-    for v in vendors:
-        for s in v["segments"]: groups.setdefault(s,[]).append(v)
-    body="".join(f'<section><h2>{e(s)}</h2><ul class="vendors">'+"".join(f'<li><b>{e(v["name"])}</b>'+"".join(f'<a href="{e(x["url"])}" target="_blank" rel="noopener noreferrer">{e(urlsplit(x["url"]).hostname.removeprefix("www."))}</a>' for x in v["sources"] if x["segment"]==s and safe_url(x["url"]))+"</li>" for v in sorted(vs,key=lambda v:v["name"].lower()))+"</ul></section>" for s,vs in groups.items())
-    return f'<div class="wrap page"><h1>Watchlist</h1><p class="deck">{len(vendors)} organizations whose official sources are checked every week for the evidence-checked stories.</p>{body}</div>'
-
 ABOUT='''<div class="wrap page prose"><h1>How it works</h1><p class="deck">Each week covers retail technology from AI shopping to the warehouse, in plain words, with a link to the source.</p>
 <h2>What the source labels mean</h2><dl><dt><span class="kind checked">Evidence checked</span></dt><dd>An automated pipeline matched each claim to the exact words of an official source, and a person approved it.</dd>
 <dt><span class="kind official">Official source</span></dt><dd>The link goes to the company's own announcement. Companies describe their own work favourably, so read performance claims with that in mind.</dd>
@@ -148,10 +141,10 @@ ABOUT='''<div class="wrap page prose"><h1>How it works</h1><p class="deck">Each 
 def build(site=ROOT/"site",out=ROOT/"dist"):
     papers=editions.load(site/"editions")
     rows=collect(json.loads((site/"updates.json").read_text()),papers)
-    vendors=json.loads((site/"vendors.json").read_text())
     index={x["slug"]:x for x in rows};weeks=by_week(rows)
     if out.exists(): shutil.rmtree(out)
-    shutil.copytree(site,out)
+    # The list of tracked organizations is for the research pipeline only, so it is never published.
+    shutil.copytree(site,out,ignore=shutil.ignore_patterns("vendors.json"))
     paths=[]
     def page(path,head,body):
         target=out/path.strip("/")/"index.html";target.parent.mkdir(parents=True,exist_ok=True)
@@ -181,14 +174,14 @@ def build(site=ROOT/"site",out=ROOT/"dist"):
              f'<div class="wrap page wide"><p class="crumb"><a href="/weeks/">All weeks</a></p><h1>{title}</h1>{share(path,title)}{filters(xs)}{"".join(story(x,"h2") for x in xs)}</div>')
         listing+=f'<section class="week-group"><h2><a href="{path}">{title}</a></h2><ul class="headlines">'+"".join(f'<li data-beat="{e(x["beat"])}"><span>{e(x["beat"])}</span><a href="/d/{x["slug"]}/">{e(x["headline"])}</a></li>' for x in xs)+"</ul></section>"
     page("/weeks/",meta("Archive: "+NAME,"Every story, week by week.","/weeks/"),f'<div class="wrap page wide"><h1>Archive</h1><p class="deck">Every story, week by week.</p>{filters(rows)}{listing}</div>')
-    page("/watchlist/",meta("Watchlist: "+NAME,"The organizations and official sources checked every week.","/watchlist/"),watchlist(vendors))
     page("/about/",meta("How it works: "+NAME,"How stories are chosen, sourced and labelled.","/about/"),ABOUT)
     (out/"404.html").write_text(shell(f'<title>Page not found: {NAME}</title><meta name="robots" content="noindex">','<div class="wrap page"><h1>Page not found</h1><p class="deck">The address may be wrong, or the story was removed. <a href="/">Go to this week</a> or <a href="/weeks/">browse the archive</a>.</p></div>',""))
     (out/"feed.xml").write_text(feed(rows))
     (out/"sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+"".join(f"<url><loc>{BASE}{p}</loc></url>" for p in paths)+"</urlset>\n")
     (out/"robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n")
     # Once a custom domain is primary, send old links to the same page there. Previews use other hosts.
-    if BASE!=NETLIFY: (out/"_redirects").write_text(f"{NETLIFY}/* {BASE}/:splat 301!\n")
+    moved="/watchlist /about/ 301\n/watchlist/* /about/ 301\n"
+    (out/"_redirects").write_text((f"{NETLIFY}/* {BASE}/:splat 301!\n" if BASE!=NETLIFY else "")+moved)
     return len(rows),len(weeks)
 
 def main():

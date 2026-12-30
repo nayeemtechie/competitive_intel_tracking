@@ -46,6 +46,10 @@ class BuildTests(unittest.TestCase):
         for p in papers: (self.site/"editions"/(p["week_end"]+".json")).write_text(json.dumps(p))
         return build_site.build(self.site,self.out)
     def read(self,path): return (self.out/path).read_text()
+    def test_the_list_of_tracked_organizations_is_never_published(self):
+        build_site.build(out=self.out)
+        self.assertFalse((self.out/"vendors.json").exists());self.assertFalse((self.out/"watchlist").exists())
+        self.assertIn("/watchlist/* /about/ 301",self.read("_redirects"))
     def test_pages_feed_and_escaping(self):
         self.build(row(title="<script>x</script> & more",why_it_matters="Because <b>"),row(id="b",slug="b",published_at="2026-12-01"),{"id":"c","status":"retracted"})
         home=self.read("index.html")
@@ -75,9 +79,9 @@ class BuildTests(unittest.TestCase):
             with self.assertRaises(ValueError): build_site.base_url(bad)
         with patch.object(build_site,"BASE",build_site.base_url("https://retail.example.com/")): self.build(row())
         self.assertIn('rel="canonical" href="https://retail.example.com/d/a/"',self.read("d/a/index.html"))
-        self.assertEqual(self.read("_redirects"),build_site.NETLIFY+"/* https://retail.example.com/:splat 301!\n")
+        self.assertTrue(self.read("_redirects").startswith(build_site.NETLIFY+"/* https://retail.example.com/:splat 301!\n"))
         with patch.object(build_site,"BASE",build_site.NETLIFY): self.build(row())
-        self.assertFalse((self.out/"_redirects").exists())
+        self.assertNotIn("301!",self.read("_redirects"))
     def test_live_site_builds_without_broken_internal_links(self):
         self.assertGreater(build_site.build(out=self.out)[0],0)
         for page in self.out.rglob("*.html"):
