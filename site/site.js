@@ -1,5 +1,5 @@
 /* Enhancements only: every page works without this file. */
-const moved = {'#organizations': '/watchlist/', '#methodology': '/about/'};
+const moved = {'#organizations': '/about/', '#methodology': '/about/'};
 if (moved[location.hash]) location.replace(moved[location.hash]);
 
 for (const button of document.querySelectorAll('[data-print]')) {
